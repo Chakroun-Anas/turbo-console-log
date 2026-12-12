@@ -400,6 +400,7 @@ export function getCommonStyles(): string {
           padding: 16px;
           border-radius: 8px;
           margin-top: 16px;
+          margin-bottom: 16px;
         }
         
         .testimonial-quote {
@@ -414,6 +415,12 @@ export function getCommonStyles(): string {
           font-size: 12px;
           color: #48BFE3;
           font-weight: 600;
+        }
+
+        .testimonial-role {
+          font-size: 11px;
+          color: rgba(255, 255, 255, 0.6);
+          margin-top: 2px;
         }
 
         /* Countdown Widget Styles */
@@ -501,6 +508,21 @@ export function getCommonStyles(): string {
         .countdown-cta:hover {
           transform: translateY(-1px);
           box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+        }
+
+        .countdown-secondary-link {
+          display: inline-block;
+          margin-top: 10px;
+          color: #FFFFFF;
+          font-size: 12px;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          opacity: 0.9;
+          text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
+        }
+
+        .countdown-secondary-link:hover {
+          opacity: 1;
         }
 
         /* Section Styles */
@@ -680,7 +702,7 @@ export function getCommonStyles(): string {
           line-height: 1.5;
           max-width: 320px;
           margin: 0 auto 14px;
-          text-align: justify;
+          text-align: left;
         }
 
         /* Inline "before/after" cleanup demo (replaces the mascot) — full-width

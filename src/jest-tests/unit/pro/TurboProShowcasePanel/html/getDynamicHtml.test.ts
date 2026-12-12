@@ -224,4 +224,56 @@ describe('getDynamicHtml', () => {
     expect(result).toContain('Complex top content with <strong>HTML</strong>');
     expect(result).toContain('<article><h2>Article Title</h2>');
   });
+
+  describe('v3.31.0 Christmas decorations', () => {
+    const LIVE = new Date('2026-12-12T12:00:00Z');
+    const AFTER = new Date('2026-12-26T00:00:01Z');
+    const countdownPanel = () =>
+      createMockDynamicPanel({
+        content: [
+          {
+            type: 'countdown',
+            component: {
+              eventName: 'Christmas: 40% Off Turbo Pro',
+              targetDateUTC: new Date('2026-12-26T00:00:00Z'),
+              illustrationSrc:
+                'https://www.turboconsolelog.io/assets/turbo-pro-christmas-wide-illustration.png',
+              CTA: { text: 'Get 40% Off Turbo Pro', url: 'https://x.test' },
+            },
+          },
+        ],
+      });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('decorates a release panel that carries a countdown while live', () => {
+      jest.useFakeTimers().setSystemTime(LIVE);
+
+      const result = getDynamicHtml(countdownPanel());
+
+      expect(result).toContain('class="christmas-snow" aria-hidden="true"');
+      expect(result).toContain('class="christmas-lights" aria-hidden="true"');
+      expect(result).toContain('@keyframes christmas-twinkle');
+    });
+
+    it('leaves a panel without a countdown undecorated, even while live', () => {
+      jest.useFakeTimers().setSystemTime(LIVE);
+
+      const result = getDynamicHtml(createMockDynamicPanel());
+
+      expect(result).not.toContain('christmas-snow');
+      expect(result).not.toContain('christmas-lights');
+    });
+
+    it('drops the decorations after the deadline', () => {
+      jest.useFakeTimers().setSystemTime(AFTER);
+
+      const result = getDynamicHtml(countdownPanel());
+
+      expect(result).not.toContain('christmas-snow');
+      expect(result).not.toContain('christmas-lights');
+    });
+  });
 });

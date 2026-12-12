@@ -2,6 +2,22 @@
 
 All notable changes to the "turbo-console-log" extension will be documented in this file.
 
+## [3.31.0] - 2026-12-12
+
+### 🎄 Christmas: 40% Off Turbo Pro
+
+The core of Turbo Console Log is open source and free, shaped by its community. Turbo Pro funds the time and resources that keep it maintained. To thank you for the year, **every Turbo Pro tier is 40% off until the end of Christmas Day (26 December 2026, 00:00 UTC)**. No code to type: the discount is already applied at checkout. [Get it on turboconsolelog.io/pro](https://www.turboconsolelog.io/pro).
+
+When the timer runs out, the discount ends and Pro goes back to full price. Every license bought before then is yours for life, with every future update included. What keeps Turbo Core maintained: [read the v3.31.0 article](https://www.turboconsolelog.io/articles/release-3310).
+
+### 🧹 What Turbo Pro Gives You
+
+Every debug log across your workspace in one tree, with instant search, git-aware filtering, bulk cleanup by type and scope, and auto-cleanup on commit, always previewed first. One-time payment, lifetime access.
+
+Nothing else changes: log insertion, cleanup, and every other extension behavior are untouched in this release.
+
+---
+
 ## [3.30.1] - 2026-11-21
 
 ### 🩹 Patch

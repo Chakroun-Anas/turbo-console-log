@@ -4,6 +4,7 @@ import * as commandsModule from '../../commands';
 import * as helpers from '../../helpers';
 import * as releases from '../../releases';
 import * as proUtilities from '../../pro/utilities';
+import * as campaign from '../../pro/campaign';
 import { ExtensionProperties, UserActivityStatus } from '../../entities';
 
 jest.mock('../../helpers');
@@ -203,7 +204,45 @@ describe('activate - command registration', () => {
 
       expect(helpers.createReleasePanelStatusBarItem).toHaveBeenCalledWith(
         '3.30.0',
+        expect.any(Boolean),
       );
+    });
+
+    it('shows the campaign countdown in the status bar to a free user while the campaign is live', async () => {
+      const fakeContext = {
+        subscriptions: [],
+      } as unknown as vscode.ExtensionContext;
+      (helpers.resolveReleaseVersion as jest.Mock).mockReturnValue('3.30.0');
+      const campaignSpy = jest
+        .spyOn(campaign, 'isCampaignLive')
+        .mockReturnValue(true);
+
+      await activate(fakeContext);
+
+      expect(helpers.createReleasePanelStatusBarItem).toHaveBeenCalledWith(
+        '3.30.0',
+        true,
+      );
+      campaignSpy.mockRestore();
+    });
+
+    it('never shows the campaign countdown in the status bar to a Pro user', async () => {
+      const fakeContext = {
+        subscriptions: [],
+      } as unknown as vscode.ExtensionContext;
+      (helpers.resolveReleaseVersion as jest.Mock).mockReturnValue('3.30.0');
+      mockProUser();
+      const campaignSpy = jest
+        .spyOn(campaign, 'isCampaignLive')
+        .mockReturnValue(true);
+
+      await activate(fakeContext);
+
+      expect(helpers.createReleasePanelStatusBarItem).toHaveBeenCalledWith(
+        '3.30.0',
+        false,
+      );
+      campaignSpy.mockRestore();
     });
 
     it('opens the release panel when a Pro user runs the showReleasePanel command', async () => {

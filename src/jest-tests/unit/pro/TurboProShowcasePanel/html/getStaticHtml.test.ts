@@ -69,47 +69,131 @@ describe('getStaticHtml', () => {
     expect(mockGetJavaScript).toHaveBeenCalled();
   });
 
-  describe('v3.30.0 release content', () => {
-    it('renders no campaign countdown', () => {
+  describe('v3.31.0 Christmas campaign', () => {
+    const LIVE = new Date('2026-12-12T12:00:00Z');
+    const AFTER = new Date('2026-12-26T00:00:01Z');
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('opens with the 40% countdown while the campaign is live', () => {
+      jest.useFakeTimers().setSystemTime(LIVE);
+
+      const result = getStaticHtml(49);
+
+      expect(result).toContain('class="countdown-widget"');
+      expect(result).toContain('Christmas: 40% Off Turbo Pro');
+      expect(result).toContain('Get 40% Off Turbo Pro');
+      expect(result).toContain('data-target-date="2026-12-26T00:00:00.000Z"');
+      expect(result).toMatch(
+        /--bg-image: url\('[^']*\/assets\/turbo-pro-christmas-wide-illustration\.png'\)/,
+      );
+      expect(result).toContain('utm_campaign=v3310_promo');
+      expect(result).toContain('event=freemiumPanel_v3310-promo');
+      expect(result).toContain('variant=panel-countdown');
+      expect(result).not.toContain('New in v3.30.0');
+    });
+
+    it('puts the Pro showcase under the countdown, with the regular poster and no button of its own', () => {
+      jest.useFakeTimers().setSystemTime(LIVE);
+
+      const result = getStaticHtml(49);
+
+      const countdown = result.indexOf('class="countdown-widget"');
+      const poster = result.indexOf('class="media-showcase-cta"');
+      const testimonial = result.indexOf('class="testimonial-section"');
+      const analytics = result.indexOf('Unlock with Turbo Pro');
+      expect(countdown).toBeGreaterThan(-1);
+      expect(countdown).toBeLessThan(poster);
+      expect(poster).toBeLessThan(testimonial);
+      expect(testimonial).toBeLessThan(analytics);
+      expect(result).toContain('/assets/turbo-pro-illustration.png');
+      expect(result).not.toContain('turbo-pro-christmas-illustration.png');
+      expect(result).toContain('Find, filter, and clean up every debug log');
+      expect(result).not.toContain('class="media-showcase-cta-button"');
+      expect(result).not.toContain('Check Turbo Pro');
+    });
+
+    it('adds the snow and lights decorations while the campaign is live', () => {
+      jest.useFakeTimers().setSystemTime(LIVE);
+
+      const result = getStaticHtml(49);
+
+      expect(result).toContain('class="christmas-snow" aria-hidden="true"');
+      expect(result).toContain('class="christmas-lights" aria-hidden="true"');
+      expect(result).toContain('@keyframes christmas-fall');
+      expect(result.indexOf('class="christmas-snow"')).toBeLessThan(
+        result.indexOf('<div class="container">'),
+      );
+      expect(result.indexOf('class="christmas-lights"')).toBeGreaterThan(
+        result.indexOf('<div class="container">'),
+      );
+    });
+
+    it('drops the countdown and the decorations after the deadline', () => {
+      jest.useFakeTimers().setSystemTime(AFTER);
+
       const result = getStaticHtml(49);
 
       expect(result).not.toContain('class="countdown-widget"');
       expect(result).not.toContain('% Off Turbo Pro');
+      expect(result).not.toContain('christmas-snow');
+      expect(result).not.toContain('christmas-lights');
+      expect(result).not.toContain('New in v3.30.0');
     });
 
-    it('opens with the v3.30.0 indentation fixes highlight', () => {
-      const result = getStaticHtml(49);
+    it('moves the Pro showcase back under the analytics card, with the regular poster and its CTA, after the deadline', () => {
+      jest.useFakeTimers().setSystemTime(AFTER);
 
-      expect(result).toContain('New in v3.30.0');
-      expect(result.indexOf('New in v3.30.0')).toBeLessThan(
-        result.indexOf('Unlock with Turbo Pro'),
-      );
-    });
-
-    it('shows the Pro illustration above the showcase CTA', () => {
       const result = getStaticHtml(49);
 
       const illustration = '/assets/turbo-pro-illustration.png';
       expect(result).toContain(illustration);
+      expect(result).not.toContain('turbo-pro-christmas-illustration');
       expect(result.indexOf(illustration)).toBeLessThan(
         result.indexOf('Find, filter, and clean up every debug log'),
       );
+      expect(result.indexOf('Unlock with Turbo Pro')).toBeLessThan(
+        result.indexOf('class="testimonial-section"'),
+      );
+      expect(result.indexOf('class="testimonial-section"')).toBeLessThan(
+        result.indexOf('class="media-showcase-cta"'),
+      );
+      expect(result).toContain('class="media-showcase-cta-button"');
+      expect(result).toContain('Check Turbo Pro');
+    });
+  });
+
+  describe('panel content', () => {
+    afterEach(() => {
+      jest.useRealTimers();
     });
 
-    it('shows the Pro log tree instead of the cleanup demo', () => {
+    it('shows no demo block in the Pro showcase', () => {
       const result = getStaticHtml(49);
 
-      expect(result).toContain('class="tree-demo"');
-      expect(result).toContain('Workspace Tree View');
-      expect(result).toContain('checkout.ts');
-      expect(result).toContain(
-        '🌲 Every log across your workspace, in one tree',
-      );
+      expect(result).not.toContain('class="tree-demo"');
       expect(result).not.toContain('class="cleanup-demo"');
       expect(result).not.toContain('class="settings-demo"');
     });
 
-    it('links the release article with panel tracking', () => {
+    it('links the v3.31.0 article while the campaign is live', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-12T12:00:00Z'));
+
+      const result = getStaticHtml(49);
+
+      expect(result).toContain('Featured Turbo Articles');
+      expect(result).toContain('v3.31.0: What Keeps Turbo Core Maintained');
+      expect(result).toContain('/articles/release-3310');
+      expect(result).toContain('utm_campaign=v3310_release');
+      expect(result).toContain('position=article');
+      expect(result).not.toContain('/articles/release-3300');
+    });
+
+    it('links the v3.30.0 article after the campaign', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-26T00:00:01Z'));
+
       const result = getStaticHtml(49);
 
       expect(result).toContain('Featured Turbo Articles');
@@ -117,6 +201,7 @@ describe('getStaticHtml', () => {
       expect(result).toContain('/articles/release-3300');
       expect(result).toContain('utm_campaign=v3300_release');
       expect(result).toContain('position=article');
+      expect(result).not.toContain('/articles/release-3310');
     });
   });
 
@@ -165,6 +250,16 @@ describe('getStaticHtml', () => {
   });
 
   describe('conditional rendering with workspace metadata', () => {
+    // Pinned after the v3.31.0 campaign: while it is live the showcase has no
+    // button of its own (covered by the campaign tests above).
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-26T00:00:01Z'));
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     const mockMetadata = {
       totalLogs: 150,
       totalFiles: 25,
@@ -269,6 +364,13 @@ describe('getStaticHtml', () => {
 
       expect(resultWithAnalytics).toContain('The Pro Plan is super worthy');
       expect(resultWithoutAnalytics).toContain('The Pro Plan is super worthy');
+
+      // With his role on its own line under the name
+      const role = '<div class="testimonial-role">A proud Turbo user</div>';
+      expect(resultWithAnalytics).toContain(role);
+      expect(resultWithAnalytics.indexOf('Caio Lemos')).toBeLessThan(
+        resultWithAnalytics.indexOf(role),
+      );
     });
 
     it('should include Auto-Cleanup on Commit feature with version badge', () => {

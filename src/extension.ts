@@ -25,6 +25,7 @@ import {
   TurboReleaseLauncherPanel,
 } from './pro';
 import { releaseNotes } from './releases';
+import { isCampaignLive } from './pro/campaign';
 import {
   proBundleNeedsUpdate,
   runProBundle,
@@ -201,12 +202,19 @@ export async function activate(
     ),
   );
 
-  // Permanent status bar entry — only when the release-panel views actually
+  // Permanent status bar entry, only when the release-panel views actually
   // registered. Skipped on the update-before-reload activation, since clicking
   // it focuses those (not-yet-registered) views. Shown to Pro users too: it is
-  // opt-in by definition, so it stays available to everyone.
+  // opt-in by definition, so it stays available to everyone. The campaign
+  // countdown ("40% off") is for free users only: a Pro user already owns
+  // what it sells, so they get the plain entry.
   if (releaseVersion && !releasePanelRegistrationWentWrong) {
-    context.subscriptions.push(createReleasePanelStatusBarItem(releaseVersion));
+    context.subscriptions.push(
+      createReleasePanelStatusBarItem(
+        releaseVersion,
+        isCampaignLive() && !isProUser,
+      ),
+    );
   }
 
   // Determine whether the release badge panel should be shown this session

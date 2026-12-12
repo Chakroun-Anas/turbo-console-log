@@ -2,6 +2,12 @@ import { DynamicFreemiumPanel } from '../types';
 import { contentByType } from '../contentByType';
 import { getCommonStyles } from '../styles/getCommonStyles';
 import { getJavaScript } from '../javascript/javascript';
+import { isCampaignLive } from '@/pro/campaign';
+import { getChristmasStyles } from '../styles/getChristmasStyles';
+import {
+  getChristmasLightsHtml,
+  getChristmasSnowHtml,
+} from './getChristmasDecorations';
 
 /**
  * Generate dynamic HTML when dynamic content is available
@@ -16,7 +22,14 @@ export function getDynamicHtml(
   // Separate content by type for different placement
   const { topContentHtml, articlesHtml } = contentByType(dynamicContent);
 
-  // Opt-in bypass affordance — only the release panel passes `dismissible`, so
+  // v3.31.0 Christmas decorations: only while the campaign is live and only
+  // when the content carries the campaign countdown, so the after-deadline
+  // release panel content (no countdown) stays undecorated.
+  const christmas =
+    isCampaignLive() &&
+    dynamicContent.content.some((item) => item.type === 'countdown');
+
+  // Opt-in bypass affordance: only the release panel passes `dismissible`, so
   // it never leaks into the shared freemium panel. Calls dismiss() (see
   // getJavaScript) which posts { command: 'dismiss' } to flip isNewRelease off.
   const dismissBarHtml = options?.dismissible
@@ -32,10 +45,13 @@ export function getDynamicHtml(
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <style>
         ${getCommonStyles()}
+        ${christmas ? getChristmasStyles() : ''}
       </style>
     </head>
     <body>
+      ${christmas ? getChristmasSnowHtml() : ''}
       <div class="container">
+        ${christmas ? getChristmasLightsHtml() : ''}
         ${dismissBarHtml}
         <!-- All Content in Order (except articles) -->
         ${topContentHtml}

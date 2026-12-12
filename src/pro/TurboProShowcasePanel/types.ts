@@ -21,6 +21,12 @@ export interface CountDownPanelComponent {
     text: string;
     url: string;
   };
+  // Optional small text link under the CTA (since v3.31.0), such as the
+  // release article. Hidden with the rest of the countdown once it expires.
+  secondaryLink?: {
+    text: string;
+    url: string;
+  };
 }
 
 export interface SurveyPanelComponent {
@@ -67,14 +73,21 @@ export interface MediaShowcaseCTAPanelComponent {
     }>;
     caption: string;
   };
-  cta: {
+  // Optional: without it the card renders no button (the freemium panel drops
+  // it while a campaign countdown above already carries the CTA).
+  cta?: {
     text: string;
     url: string;
   };
+  // Optional: render the poster card (illustration, tagline, subtitle, CTA)
+  // above the testimonial and the demos instead of after them.
+  cardFirst?: boolean;
   // Optional testimonial rendered as a full-width block after the CTA card.
   testimonial?: {
     quote: string;
     author: string;
+    // Optional short line shown under the author's name.
+    role?: string;
   };
 }
 

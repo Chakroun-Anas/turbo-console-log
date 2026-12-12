@@ -159,4 +159,40 @@ describe('renderCountDownComponent', () => {
     expect(result).toContain('https://join.example.com');
     expect(result).toContain('class="countdown-cta"');
   });
+
+  it('renders the optional secondary link under the CTA', () => {
+    const component: CountDownPanelComponent = {
+      eventName: 'Secondary Link Event',
+      targetDateUTC: '2030-12-31T23:59:59Z',
+      illustrationSrc: 'https://www.turboconsolelog.io/assets/turbo-test.png',
+      CTA: { text: 'Get 40% Off Turbo Pro', url: 'https://pro.example.com' },
+      secondaryLink: {
+        text: 'What keeps Turbo Core maintained',
+        url: 'https://example.com/articles/release-3310',
+      },
+    };
+
+    const result = renderCountDownComponent(component);
+
+    expect(result).toContain('class="countdown-secondary-link"');
+    expect(result).toContain('What keeps Turbo Core maintained');
+    expect(result).toContain('https://example.com/articles/release-3310');
+    expect(result.indexOf('class="countdown-cta"')).toBeLessThan(
+      result.indexOf('class="countdown-secondary-link"'),
+    );
+  });
+
+  it('renders no secondary link when none is given', () => {
+    const component: CountDownPanelComponent = {
+      eventName: 'No Secondary Link',
+      targetDateUTC: '2030-12-31T23:59:59Z',
+      illustrationSrc: 'https://www.turboconsolelog.io/assets/turbo-test.png',
+      CTA: { text: 'Join', url: 'https://join.example.com' },
+    };
+
+    const result = renderCountDownComponent(component);
+
+    expect(result).not.toContain('countdown-secondary-link');
+  });
+
 });
