@@ -116,24 +116,35 @@ export function renderMediaShowcaseCTAComponent(
   const demoHtml = renderCleanupDemo(component.codeDemo);
   const treeHtml = renderTreeDemo(component.treeDemo);
 
-  // Optional testimonial rendered full-width at the TOP of the showcase block —
-  // i.e. right after the first main (analytics) card and before the demo.
+  // Optional testimonial rendered full-width above the demos. By default the
+  // demos open the showcase block and the poster card closes it; cardFirst
+  // swaps them.
   const testimonialHtml = component.testimonial
     ? `
       <div class="testimonial-section">
         <div class="testimonial-quote">"${escapeHtml(component.testimonial.quote)}"</div>
         <div class="testimonial-author">— ${escapeHtml(component.testimonial.author)}</div>
+        ${component.testimonial.role ? `<div class="testimonial-role">${escapeHtml(component.testimonial.role)}</div>` : ''}
       </div>`
     : '';
 
-  return `${testimonialHtml}${settingsHtml}${demoHtml}${treeHtml}
+  const cardHtml = `
       <div class="media-showcase-cta">
         ${imagesBlock}
         ${component.tagline ? `<div class="media-showcase-tagline">${escapeHtml(component.tagline)}</div>` : ''}
         ${component.subtitle ? `<div class="media-showcase-subtitle">${escapeHtml(component.subtitle)}</div>` : ''}
-        <a class="media-showcase-cta-button" onclick="openUrlWithTracking('${escapeHtml(component.cta.url)}', 'media-showcase-cta', '${escapeHtml(component.cta.text)}'); return false;" style="cursor: pointer;">
+        ${
+          component.cta
+            ? `<a class="media-showcase-cta-button" onclick="openUrlWithTracking('${escapeHtml(component.cta.url)}', 'media-showcase-cta', '${escapeHtml(component.cta.text)}'); return false;" style="cursor: pointer;">
           ${escapeHtml(component.cta.text)}
-        </a>
+        </a>`
+            : ''
+        }
       </div>
     `;
+
+  const demosHtml = `${testimonialHtml}${settingsHtml}${demoHtml}${treeHtml}`;
+  return component.cardFirst
+    ? `${cardHtml}${demosHtml}`
+    : `${demosHtml}${cardHtml}`;
 }

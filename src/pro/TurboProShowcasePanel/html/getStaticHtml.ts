@@ -3,6 +3,12 @@ import { getJavaScript } from '../javascript/javascript';
 import { contentByType } from '../contentByType';
 import { DynamicFreemiumPanelContent } from '../types';
 import { isTestMode } from '@/runTime';
+import { TURBO_CAMPAIGN, isCampaignLive } from '@/pro/campaign';
+import { getChristmasStyles } from '../styles/getChristmasStyles';
+import {
+  getChristmasLightsHtml,
+  getChristmasSnowHtml,
+} from './getChristmasDecorations';
 
 const TURBO_WEBSITE_BASE_URL = isTestMode()
   ? 'http://localhost:3000'
@@ -37,6 +43,10 @@ export function getStaticHtml(
 ): string {
   // Render the analytics charts only when the workspace actually has logs.
   const showAnalytics = metadata !== null && logCount > 0;
+
+  // v3.31.0 Christmas campaign: gates the countdown layout, the Christmas
+  // poster and the decorations, on the same date as the promo.
+  const christmas = isCampaignLive();
 
   // The full Pro feature set, surfaced as a locked/disabled board inside the
   // analytics card (this replaces the old standalone "What Turbo Pro Brings"
@@ -75,6 +85,7 @@ export function getStaticHtml(
     quote:
       "I just can't live without this extension. The setup is super easy and flexible and the shortcut makes it super handy. The Pro Plan is super worthy for someone who uses it on a daily basis, since it unblocks organizing features you'll find yourself wanting during development.",
     author: 'Caio Lemos',
+    role: 'A proud Turbo user',
   };
 
   // The analytics card ALWAYS renders: charts when there are logs, and always the
@@ -94,75 +105,91 @@ export function getStaticHtml(
     },
   };
 
-  // Log tree demo + CTA, with the testimonial rendered full-width above them:
-  // the closing block, directly under the analytics and the locked board.
+  // Pro poster card and the testimonial. While the campaign is live it sits
+  // right under the countdown, opens with the poster card (above the
+  // testimonial) and has no button of its own: the countdown carries the one
+  // CTA. After the deadline it goes back under the analytics card, with the
+  // testimonial first and the regular poster card last, with its "Check Turbo
+  // Pro" button.
   const turboProShowcase: DynamicFreemiumPanelContent = {
     type: 'media-showcase-cta',
-    order: 1,
+    order: christmas ? -1 : 1,
     component: {
-      // The same portrait Pro poster as the v3.30.0 release panel.
+      // The regular Pro poster: the countdown above already carries the
+      // Christmas illustration.
       illustrationSrcs: [
         `${TURBO_WEBSITE_BASE_URL}/assets/turbo-pro-illustration.png`,
       ],
-      // Mirrors the Pro tree: folder, file, "Line N", then the log itself.
-      treeDemo: {
-        title: 'Workspace Tree View',
-        nodes: [
-          { depth: 0, kind: 'folder', text: 'src' },
-          { depth: 1, kind: 'file', text: 'checkout.ts' },
-          { depth: 2, kind: 'line', text: 'Line 12' },
-          { depth: 3, kind: 'log', text: "console.log('🚀 cart:', cart)" },
-          { depth: 2, kind: 'line', text: 'Line 27' },
-          { depth: 3, kind: 'log', text: 'console.error(err)' },
-          { depth: 1, kind: 'file', text: 'user.ts' },
-          { depth: 2, kind: 'line', text: 'Line 8' },
-          { depth: 3, kind: 'log', text: 'console.log(user)' },
-        ],
-        caption: '🌲 Every log across your workspace, in one tree',
-      },
+      cardFirst: christmas,
       tagline: 'Find, filter, and clean up every debug log',
       subtitle:
-        'Turbo Pro brings the tree, instant search, filters, manual cleanup, and auto-cleanup on commit. It also keeps Turbo Core free. Pay once, yours forever.',
-      cta: {
-        text: 'Check Turbo Pro',
-        url: `${TURBO_WEBSITE_BASE_URL}/pro?utm_source=panel&utm_campaign=workspace_log_count&utm_medium=dynamic_panel&position=after_analytics&event=freemiumPanel_auto-cleanup-launch&variant=panel-pro-cta`,
-      },
+        'Turbo Pro lists every debug log across your workspace in one tree, with instant search, filters, manual cleanup, and auto-cleanup on commit. It also keeps Turbo Core free. Pay once, yours forever.',
+      ...(christmas
+        ? {}
+        : {
+            cta: {
+              text: 'Check Turbo Pro',
+              url: `${TURBO_WEBSITE_BASE_URL}/pro?utm_source=panel&utm_campaign=workspace_log_count&utm_medium=dynamic_panel&position=after_analytics&event=freemiumPanel_auto-cleanup-launch&variant=panel-pro-cta`,
+            },
+          }),
       testimonial,
     },
   };
 
-  // v3.30.0 release highlight, first: the indentation fixes ship free to
-  // everyone, and the panel says so before it sells anything.
-  const releaseHighlight: DynamicFreemiumPanelContent = {
-    type: 'paragraph',
-    order: -1,
-    component: {
-      title: '📐 New in v3.30.0: Logs Indented Like Your Code',
-      content:
-        'v3.29.0 made log placement more accurate. v3.30.0 does the same for indentation, with three fixes in JavaScript, TypeScript, and PHP: a value selected inside a multi-line statement, an empty block, and code Turbo rewrites around a log. Free for everyone, funded by Turbo Pro.',
-    },
-  };
-
   // Rendered in the "Featured Turbo Articles" section below the Pro showcase.
-  const releaseArticle: DynamicFreemiumPanelContent = {
-    type: 'article',
-    order: 2,
+  // While the campaign is live: the v3.31.0 article, which explains what a
+  // Pro sale pays for. After it: back to the v3.30.0 release article.
+  const releaseArticle: DynamicFreemiumPanelContent = christmas
+    ? {
+        type: 'article',
+        order: 2,
+        component: {
+          title: 'v3.31.0: What Keeps Turbo Core Maintained 🎄',
+          description:
+            'What keeps Turbo Core maintained, and what Turbo Pro adds.',
+          illustrationSrc: `${TURBO_WEBSITE_BASE_URL}/assets/turbo-pro-christmas-wide-illustration.png`,
+          url: `${TURBO_WEBSITE_BASE_URL}/articles/release-3310?utm_source=panel&utm_campaign=v3310_release&utm_medium=dynamic_panel&position=article`,
+        },
+      }
+    : {
+        type: 'article',
+        order: 2,
+        component: {
+          title: 'v3.30.0: Logs Indented Like Your Code',
+          description:
+            'Where a log used to get the wrong spaces, and how the engine indents it now.',
+          // Landscape crop (title + rocket nose) of the article's portrait poster:
+          // the 110px article card would clip the title off the full image.
+          illustrationSrc: `${TURBO_WEBSITE_BASE_URL}/assets/turbo-full-ast-engine-wide.png`,
+          illustrationFocus: 'top',
+          url: `${TURBO_WEBSITE_BASE_URL}/articles/release-3300?utm_source=panel&utm_campaign=v3300_release&utm_medium=dynamic_panel&position=article`,
+        },
+      };
+
+  // v3.31.0 Christmas campaign countdown, first. It self-hides once
+  // TURBO_CAMPAIGN.countdownTarget passes (renderCountDownComponent returns ''
+  // for a past target date), so no cleanup is needed when the promo ends.
+  // The landscape (wide) crop is deliberate: this panel is a narrow sidebar,
+  // and a portrait illustration pushes the CTA below the fold.
+  const campaignCountdown: DynamicFreemiumPanelContent = {
+    type: 'countdown',
+    order: -2,
     component: {
-      title: 'v3.30.0: Logs Indented Like Your Code',
-      description:
-        'Where a log used to get the wrong spaces, and how the engine indents it now.',
-      // Landscape crop (title + rocket nose) of the article's portrait poster:
-      // the 110px article card would clip the title off the full image.
-      illustrationSrc: `${TURBO_WEBSITE_BASE_URL}/assets/turbo-full-ast-engine-wide.png`,
-      illustrationFocus: 'top',
-      url: `${TURBO_WEBSITE_BASE_URL}/articles/release-3300?utm_source=panel&utm_campaign=v3300_release&utm_medium=dynamic_panel&position=article`,
+      eventName: TURBO_CAMPAIGN.eventName,
+      targetDateUTC: TURBO_CAMPAIGN.countdownTarget,
+      illustrationSrc: `${TURBO_WEBSITE_BASE_URL}/assets/turbo-pro-christmas-wide-illustration.png`,
+      CTA: {
+        text: `Get ${TURBO_CAMPAIGN.percentage}% Off Turbo Pro`,
+        url: `${TURBO_WEBSITE_BASE_URL}/pro?utm_source=panel&utm_campaign=v3310_promo&utm_medium=dynamic_panel&position=countdown&event=freemiumPanel_v3310-promo&variant=panel-countdown`,
+      },
     },
   };
 
-  // Release highlight, then the analytics card (with the locked Pro board), the
-  // Pro showcase + CTA, and the release article last.
+  // While the campaign is live: countdown, Pro showcase, analytics card (with
+  // the locked Pro board). After it: analytics card, then the Pro showcase
+  // with its CTA. The release article always comes last.
   const proOnlyContent: DynamicFreemiumPanelContent[] = [
-    releaseHighlight,
+    campaignCountdown,
     workspaceLogCount,
     turboProShowcase,
     releaseArticle,
@@ -181,10 +208,13 @@ export function getStaticHtml(
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <style>
         ${getCommonStyles()}
+        ${christmas ? getChristmasStyles() : ''}
       </style>
     </head>
     <body>
+      ${christmas ? getChristmasSnowHtml() : ''}
       <div class="container">
+        ${christmas ? getChristmasLightsHtml() : ''}
         <!-- All Content in Order (except articles) -->
         ${topContentHtml}
 

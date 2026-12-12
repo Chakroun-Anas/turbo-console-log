@@ -29,11 +29,11 @@ The other half of Turbo — Pro automatically removes the debug logs in your sta
 
 ---
 
-### 📐 New in v3.30.0: Logs Indented Like Your Code
+### 🎄 Christmas: 40% Off Turbo Pro
 
-**This release is about the spaces before a log.** We ran more than 25,000 insertions in real, correctly formatted code. Python came out clean, and in JavaScript, TypeScript, and PHP we fixed the three situations where a log got the wrong indent: a value selected inside a multi-line statement got a log indented too deep, a log in an empty block sat level with its braces, and code Turbo rewrote around a log kept its old indent. Every fix ships free and is pinned by a test.
+**The core of Turbo Console Log is open source and free, shaped by its community. Turbo Pro funds the time and resources that keep it maintained.** To thank you for the year, every Turbo Pro tier is 40% off until the end of Christmas Day (26 December 2026, 00:00 UTC), already applied at checkout. After that date, Pro goes back to full price.
 
-**[Read what v3.30.0 fixed →](https://www.turboconsolelog.io/articles/release-3300)**
+**[Get Turbo Pro →](https://www.turboconsolelog.io/pro)** · **[What keeps Turbo Core maintained →](https://www.turboconsolelog.io/articles/release-3310)**
 
 ---
 

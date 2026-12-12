@@ -26,6 +26,15 @@ export function renderCountDownComponent(
   const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
   const seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
 
+  const secondaryLinkHtml = component.secondaryLink
+    ? `
+          <div style="text-align: center;">
+            <a class="countdown-secondary-link" onclick="openUrlWithTracking('${escapeHtml(component.secondaryLink.url)}', 'countdown-secondary', '${escapeHtml(component.secondaryLink.text)}'); return false;" style="cursor: pointer;">
+              ${escapeHtml(component.secondaryLink.text)}
+            </a>
+          </div>`
+    : '';
+
   return `
       <div class="countdown-widget" data-target-date="${targetDate.toISOString()}" style="--bg-image: url('${escapeHtml(component.illustrationSrc)}')">
         <div class="countdown-content">
@@ -52,7 +61,7 @@ export function renderCountDownComponent(
             <a class="countdown-cta" onclick="openUrlWithTracking('${escapeHtml(component.CTA.url)}', 'countdown', '${escapeHtml(component.CTA.text)}'); return false;" style="cursor: pointer; text-decoration: none;">
               ${escapeHtml(component.CTA.text)}
             </a>
-          </div>
+          </div>${secondaryLinkHtml}
         </div>
       </div>
     `;

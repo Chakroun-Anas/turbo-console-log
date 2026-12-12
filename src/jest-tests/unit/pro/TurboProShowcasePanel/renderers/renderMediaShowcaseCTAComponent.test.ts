@@ -128,6 +128,68 @@ describe('renderMediaShowcaseCTAComponent', () => {
     expect(result).toContain('Learn More');
   });
 
+  it('renders no button when the CTA is omitted', () => {
+    const result = renderMediaShowcaseCTAComponent({
+      illustrationSrcs: ['https://example.com/image.png'],
+      tagline: 'Find every log',
+    });
+
+    expect(result).toContain('class="media-showcase-cta"');
+    expect(result).toContain('Find every log');
+    expect(result).not.toContain('class="media-showcase-cta-button"');
+    expect(result).not.toContain('openUrlWithTracking');
+  });
+
+  it('renders the card after the testimonial and the tree by default, and before them with cardFirst', () => {
+    const base = {
+      illustrationSrcs: ['https://example.com/image.png'],
+      treeDemo: {
+        title: 'Tree',
+        nodes: [{ depth: 0, kind: 'folder' as const, text: 'src' }],
+        caption: 'One tree',
+      },
+      testimonial: { quote: 'Great', author: 'Someone' },
+    };
+
+    const closing = renderMediaShowcaseCTAComponent(base);
+    expect(closing.indexOf('class="testimonial-section"')).toBeLessThan(
+      closing.indexOf('class="tree-demo"'),
+    );
+    expect(closing.indexOf('class="tree-demo"')).toBeLessThan(
+      closing.indexOf('class="media-showcase-cta"'),
+    );
+
+    const opening = renderMediaShowcaseCTAComponent({
+      ...base,
+      cardFirst: true,
+    });
+    expect(opening.indexOf('class="media-showcase-cta"')).toBeLessThan(
+      opening.indexOf('class="testimonial-section"'),
+    );
+    expect(opening.indexOf('class="testimonial-section"')).toBeLessThan(
+      opening.indexOf('class="tree-demo"'),
+    );
+  });
+
+  it('renders the testimonial role under the author only when given', () => {
+    const withRole = renderMediaShowcaseCTAComponent({
+      illustrationSrcs: [],
+      testimonial: { quote: 'Great', author: 'Someone', role: 'A <b>user</b>' },
+    });
+    expect(withRole).toContain(
+      '<div class="testimonial-role">A &lt;b&gt;user&lt;/b&gt;</div>',
+    );
+    expect(withRole.indexOf('class="testimonial-author"')).toBeLessThan(
+      withRole.indexOf('class="testimonial-role"'),
+    );
+
+    const withoutRole = renderMediaShowcaseCTAComponent({
+      illustrationSrcs: [],
+      testimonial: { quote: 'Great', author: 'Someone' },
+    });
+    expect(withoutRole).not.toContain('testimonial-role');
+  });
+
   it('should maintain image order', () => {
     const component: MediaShowcaseCTAPanelComponent = {
       illustrationSrcs: [
