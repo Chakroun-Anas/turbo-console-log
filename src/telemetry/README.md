@@ -46,6 +46,25 @@ When you update to a new version:
 }
 ```
 
+### Turbo Investigation Panel Analytics
+
+Until 14 January 2027, the side bar has a panel that presents Turbo Investigation. Each time you open it, and each time you click its button:
+
+```typescript
+{
+  developerId: "dev_a1b2c3d4e5f6",     // Same anonymous identifier
+  variant: "A",                        // Which version of the panel was shown
+  interactionType: "shown",            // Opened ("shown") or clicked ("clicked")
+  isPro: false,                        // Pro/Free mode status
+  timezoneOffset: -480,                // Timezone offset
+  extensionVersion: "3.32.0",          // Extension version
+  vscodeVersion: "1.107.0",            // VS Code version
+  platform: "darwin"                   // Operating system
+}
+```
+
+The server also stores the country the request comes from, never the IP address.
+
 ## ❌ What We DON'T Collect
 
 We are committed to **data minimization** and **privacy protection**:
@@ -55,8 +74,8 @@ We are committed to **data minimization** and **privacy protection**:
 - ❌ **No Keystrokes**: What you type or keyboard activity
 - ❌ **No File Access**: File names, directory structures, or content
 - ❌ **No Network Activity**: URLs, API calls, or external connections
-- ❌ **No Location Data**: Only timezone offset, never precise location
-- ❌ **No Behavioral Tracking**: How you use features or interact with UI
+- ❌ **No Location Data**: Only timezone offset and country, never precise location
+- ❌ **No Behavioral Tracking**: How you work with your code. Our own panels report when they are opened and clicked, nothing more
 
 ## 🔒 Privacy Protection
 
@@ -197,5 +216,5 @@ We believe in **radical transparency** for telemetry:
 
 ---
 
-_Last Updated: August 18, 2025_  
-_Turbo Console Log v3.5.0_
+_Last Updated: December 13, 2026_  
+_Turbo Console Log v3.32.0_

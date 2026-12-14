@@ -2,6 +2,12 @@
 
 All notable changes to the "turbo-console-log" extension will be documented in this file.
 
+## [3.32.0] - 2026-12-14
+
+**Turbo Investigation**. Our new VS Code extension. It records every change across all the Git repositories of your workspace, from you or your AI agents, and you review them file by file before you commit. It launches in mid January 2027, and the first year can be pre-ordered until 14 January: [see Turbo Investigation](https://www.turboconsolelog.io/turbo-investigation?event=ti-presale&variant=changelog). It has its own icon in the side bar until 14 January. Log insertion, cleanup and Turbo Pro do not change in this release.
+
+---
+
 ## [3.31.0] - 2026-12-12
 
 ### 🎄 Christmas: 40% Off Turbo Pro

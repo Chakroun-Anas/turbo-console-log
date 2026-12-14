@@ -5,8 +5,8 @@ export const releaseNotes: Record<
     date?: Date;
   }
 > = {
-  '3.31.0': {
+  '3.32.0': {
     isPro: true,
-    date: new Date('2026-12-12'),
+    date: new Date('2026-12-14'),
   },
 };

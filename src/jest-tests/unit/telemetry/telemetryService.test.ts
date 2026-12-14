@@ -2379,6 +2379,95 @@ describe('TelemetryService', () => {
     });
   });
 
+  describe('reportTurboInvestigationPanelInteraction', () => {
+    beforeEach(() => {
+      mockedAxios.post.mockResolvedValue({ status: 200 });
+    });
+
+    it.each([
+      ['shown', 'A', true],
+      ['clicked', 'fallback', false],
+    ] as const)(
+      'should send the right content to the right address (%s, %s, Pro: %s)',
+      async (interactionType, variant, isPro) => {
+        const mockDate = new Date('2026-12-14T10:00:00.000Z');
+        jest.spyOn(global, 'Date').mockImplementation(() => mockDate);
+
+        const service = createTelemetryService();
+        await service.reportTurboInvestigationPanelInteraction(
+          interactionType,
+          variant,
+          isPro,
+        );
+
+        expect(mockedAxios.post.mock.calls).toEqual([
+          [
+            'https://www.turboconsolelog.io/api/reportTurboInvestigationPanelInteraction',
+            {
+              developerId: 'dev_abcd1234567890ef',
+              variant,
+              interactionType,
+              isPro,
+              timezoneOffset: mockDate.getTimezoneOffset(),
+              extensionVersion: '3.5.0',
+              vscodeVersion: '1.85.0',
+              platform: 'darwin',
+            },
+            {
+              timeout: 5000,
+              headers: {
+                'Content-Type': 'application/json',
+                'User-Agent': 'turbo-console-log-extension/3.5.0',
+              },
+            },
+          ],
+        ]);
+      },
+    );
+
+    it('should not send anything when VS Code telemetry is disabled', async () => {
+      resetTelemetryService();
+      mockVscodeEnv.isTelemetryEnabled = false;
+
+      const service = createTelemetryService();
+      await service.reportTurboInvestigationPanelInteraction(
+        'shown',
+        'A',
+        false,
+      );
+
+      expect(mockedAxios.post).not.toHaveBeenCalled();
+    });
+
+    it('should not send anything when custom telemetry is disabled', async () => {
+      resetTelemetryService();
+      const mockWorkspace = vscode.workspace as jest.Mocked<
+        typeof vscode.workspace
+      >;
+      mockWorkspace.getConfiguration.mockReturnValue({
+        get: jest.fn().mockReturnValue(false),
+      } as unknown as vscode.WorkspaceConfiguration);
+
+      const service = createTelemetryService();
+      await service.reportTurboInvestigationPanelInteraction(
+        'clicked',
+        'A',
+        true,
+      );
+
+      expect(mockedAxios.post).not.toHaveBeenCalled();
+    });
+
+    it('should never reject when the website cannot be reached', async () => {
+      mockedAxios.post.mockRejectedValue(new Error('Network error'));
+
+      const service = createTelemetryService();
+      await expect(
+        service.reportTurboInvestigationPanelInteraction('shown', 'A', false),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('createTelemetryService factory', () => {
     it('should create a telemetry service instance', () => {
       const service = createTelemetryService();

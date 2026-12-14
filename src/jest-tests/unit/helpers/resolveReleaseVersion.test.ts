@@ -62,6 +62,12 @@ describe('resolveReleaseVersion', () => {
       expect(resolveReleaseVersion('3.31.0')).toBe('3.31.0');
     });
 
+    // 3.32.0 brings Turbo Investigation's panel, and keeps the Christmas
+    // release panel of 3.31.0.
+    it('resolves 3.32.0 to the Christmas release panel (3.31.0)', () => {
+      expect(resolveReleaseVersion('3.32.0')).toBe('3.31.0');
+    });
+
     it('resolves a retired release version to the last (3.31.0) release version', () => {
       expect(resolveReleaseVersion('3.28.0')).toBe('3.31.0');
       expect(resolveReleaseVersion('3.29.0')).toBe('3.31.0');

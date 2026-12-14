@@ -2,7 +2,7 @@
   "name": "turbo-console-log",
   "displayName": "Turbo Console Log",
   "description": "Insert debug logs in one keystroke — and with Pro, automatically remove them before every commit. AST-powered logging for JavaScript, TypeScript, Python, and PHP.",
-  "version": "3.31.0",
+  "version": "3.32.0",
   "publisher": "ChakrounAnas",
   "engines": {
     "vscode": "^1.94.0"
@@ -54,6 +54,7 @@
     "out/hooks/pre-commit-hook.js",
     "images/icon.png",
     "images/turbo-release-update.png",
+    "images/turbo-investigation.png",
     "README.md",
     "CHANGELOG.md",
     "LICENSE.txt",
@@ -332,6 +333,11 @@
           "id": "turboConsoleLogReleasePanelContainer",
           "title": "TCL",
           "icon": "images/turbo-release-update.png"
+        },
+        {
+          "id": "turboConsoleLogInvestigationContainer",
+          "title": "Turbo Investigation",
+          "icon": "images/turbo-investigation.png"
         }
       ]
     },
@@ -389,6 +395,21 @@
           "icon": "images/turbo-release-update.png",
           "type": "webview",
           "when": "turboConsoleLog:isInitialized && turboConsoleLog:isNewRelease && !turboConsoleLog:isReleaseLauncherMode"
+        }
+      ],
+      "turboConsoleLogInvestigationContainer": [
+        {
+          "id": "turboConsoleLogInvestigationLauncher",
+          "name": "Turbo Investigation",
+          "icon": "images/turbo-investigation.png",
+          "when": "turboConsoleLog:isInvestigationShown && turboConsoleLog:isInvestigationLauncherMode"
+        },
+        {
+          "id": "turboConsoleLogInvestigationPanel",
+          "name": "Turbo Investigation",
+          "icon": "images/turbo-investigation.png",
+          "type": "webview",
+          "when": "turboConsoleLog:isInvestigationShown && !turboConsoleLog:isInvestigationLauncherMode"
         }
       ]
     },

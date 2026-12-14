@@ -46,6 +46,7 @@ describe('traceExtensionVersionHistory', () => {
       reportNotificationsPaused: jest.fn(),
       reportReleasePanelShown: jest.fn(),
       reportReleasePanelCtaClick: jest.fn(),
+      reportTurboInvestigationPanelInteraction: jest.fn(),
     } as ReturnType<typeof createTelemetryService>);
   });
 
@@ -300,6 +301,7 @@ describe('traceExtensionVersionHistory', () => {
         reportNotificationsPaused: jest.fn(),
         reportReleasePanelShown: jest.fn(),
         reportReleasePanelCtaClick: jest.fn(),
+        reportTurboInvestigationPanelInteraction: jest.fn(),
       } as ReturnType<typeof createTelemetryService>);
 
       const consoleWarnSpy = jest

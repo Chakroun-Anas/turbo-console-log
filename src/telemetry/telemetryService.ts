@@ -674,6 +674,45 @@ class TelemetryService implements TurboAnalyticsProvider {
     }
   }
 
+  public async reportTurboInvestigationPanelInteraction(
+    interactionType: 'shown' | 'clicked',
+    variant: string,
+    isPro: boolean,
+  ): Promise<void> {
+    try {
+      if (!this.canSendTelemetry()) {
+        return;
+      }
+
+      const extensionVersion = vscode.extensions.getExtension(
+        'ChakrounAnas.turbo-console-log',
+      )?.packageJSON.version;
+
+      await axios.post(
+        `${TURBO_WEBSITE_BASE_URL}/api/reportTurboInvestigationPanelInteraction`,
+        {
+          developerId: this.generateDeveloperId(),
+          variant,
+          interactionType,
+          isPro,
+          timezoneOffset: new Date().getTimezoneOffset(),
+          extensionVersion,
+          vscodeVersion: vscode.version,
+          platform: process.platform,
+        },
+        {
+          timeout: 5000, // 5 second timeout to avoid blocking the extension
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': `turbo-console-log-extension/${extensionVersion}`,
+          },
+        },
+      );
+    } catch {
+      // Silently fail to ensure extension functionality is not affected
+    }
+  }
+
   dispose(): void {
     // No cleanup needed since we removed the event listeners
     // This method is kept for interface compatibility
