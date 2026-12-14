@@ -1,0 +1,1 @@
+export { activateTurboInvestigation } from './activateTurboInvestigation';

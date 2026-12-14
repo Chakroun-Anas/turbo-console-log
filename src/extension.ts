@@ -26,6 +26,7 @@ import {
 } from './pro';
 import { releaseNotes } from './releases';
 import { isCampaignLive } from './pro/campaign';
+import { activateTurboInvestigation } from './turboInvestigation';
 import {
   proBundleNeedsUpdate,
   runProBundle,
@@ -161,6 +162,11 @@ export async function activate(
     GlobalStateKey.PRO_BUNDLE_VERSION,
   );
   const isProUser = proLicenseKey !== undefined && proBundle !== undefined;
+
+  // Turbo Investigation's own icon and panel, for everyone. Before the Pro part
+  // below, which returns early. It handles its own errors and is not waited for,
+  // so it can never stop Turbo Pro from starting.
+  activateTurboInvestigation(context);
 
   // Command to force-open the release panel from the status bar (bypasses shouldShowReleasePanel)
   context.subscriptions.push(

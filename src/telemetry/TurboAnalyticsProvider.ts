@@ -101,6 +101,17 @@ export interface TurboAnalyticsProvider {
   ): Promise<void>;
 
   /**
+   * Reports each opening of Turbo Investigation's panel, and each click on its
+   * button, with the variant shown
+   * Only sends data if both VS Code telemetry and custom telemetry are enabled
+   */
+  reportTurboInvestigationPanelInteraction(
+    interactionType: 'shown' | 'clicked',
+    variant: string,
+    isPro: boolean,
+  ): Promise<void>;
+
+  /**
    * Dispose of any resources and event listeners
    * Should be called when the extension is deactivated
    */
