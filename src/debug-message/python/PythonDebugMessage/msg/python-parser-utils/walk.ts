@@ -72,10 +72,7 @@ export function findChild(
 /**
  * Collect all children of `node` with the given type name.
  */
-export function findChildren(
-  node: SyntaxNode,
-  typeName: string,
-): SyntaxNode[] {
+export function findChildren(node: SyntaxNode, typeName: string): SyntaxNode[] {
   const results: SyntaxNode[] = [];
   let child = node.firstChild;
   while (child) {
@@ -142,6 +139,7 @@ function findSuiteWithColonOnLine(
  *  - a variable bound by a clause header on the selection line — `with … as`,
  *    `except … as`, a `case` pattern — log INSIDE that clause's suite, not after
  *    the whole statement (which would be out of scope / a NameError).
+ *  - `raise`: nothing runs after it, so log BEFORE it, like a `return`.
  */
 export function wanderingExpressionLine(
   program: PythonProgram,
@@ -149,6 +147,10 @@ export function wanderingExpressionLine(
 ): number {
   const stmt = findStatementAtLine(program, selectionLine);
   if (!stmt) return selectionLine + 1;
+
+  if (stmt.type.name === 'RaiseStatement') {
+    return offsetToLine(program, stmt.from);
+  }
 
   if (
     stmt.type.name === 'MatchStatement' &&

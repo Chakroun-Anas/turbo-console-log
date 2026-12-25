@@ -1,0 +1,1 @@
+export { quoteText } from './quoteText';

@@ -30,6 +30,7 @@ import { parseCode } from './acorn-utils';
  * @param lineOfSelectedVar The line number where the variable is located
  * @param tabSize The tab size setting for proper indentation
  * @param extensionProperties Configuration properties for the extension
+ * @param selectionColumn Where the selection starts on its line
  */
 export function msg(
   textEditor: TextEditorEdit,
@@ -39,6 +40,7 @@ export function msg(
   tabSize: number,
   extensionProperties: ExtensionProperties,
   logFunction: string,
+  selectionColumn?: number,
 ): void {
   // Parse the code once and reuse the AST throughout the process
   const code = document.getText();
@@ -64,6 +66,7 @@ export function msg(
     document,
     lineOfSelectedVar,
     selectedVar,
+    selectionColumn,
   );
 
   const lineOfLogMsg: number = logMessageLine(
@@ -72,6 +75,7 @@ export function msg(
     lineOfSelectedVar,
     selectedVar,
     logMsg,
+    selectionColumn,
   );
   const spacesBeforeMsg: string = logMsgIndent(
     document,

@@ -11,6 +11,8 @@ export type InsertionEngineCase = {
   lines: string[];
   selectionLine: number;
   variableName: string;
+  /** Where the selection starts, for a name written twice on the line. */
+  selectionColumn?: number;
   /**
    * Zero-based index the log is inserted at: the log goes BEFORE whatever
    * currently sits on that line. Not asserted when a transformation is expected.
@@ -19,6 +21,8 @@ export type InsertionEngineCase = {
   expectedLogMessageType?: LogMessageType;
   /** Expression the log prints when it differs from the selection. */
   expectedDeepObjectPath?: string;
+  /** Expression the log prints, for cases where it could be mistaken. */
+  expectedLoggedExpression?: string;
   expectsTransformation?: boolean;
   /**
    * Pins behaviour the engine does not honour yet: the case runs through

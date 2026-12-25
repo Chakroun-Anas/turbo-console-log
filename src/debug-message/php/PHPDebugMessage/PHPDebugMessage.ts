@@ -29,6 +29,7 @@ export const phpDebugMessage: DebugMessage = {
     tabSize: number,
     extensionProperties: ExtensionProperties,
     logFunction: string,
+    selectionColumn?: number,
   ): void {
     msg(
       textEditor,
@@ -40,6 +41,7 @@ export const phpDebugMessage: DebugMessage = {
       logFunction,
       vscode,
       phpParser,
+      selectionColumn,
     );
   },
   async detectAll(

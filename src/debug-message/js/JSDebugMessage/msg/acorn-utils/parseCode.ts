@@ -1,6 +1,7 @@
 import * as acorn from 'acorn';
 import { tsPlugin } from '@sveltejs/acorn-typescript';
 import type { AcornNode } from './types';
+import { ambientModuleScope } from './ambientModuleScope';
 import { extractVueScript } from './vue';
 import { extractHtmlScript } from './html';
 import { extractSvelteScript } from './svelte';
@@ -99,8 +100,7 @@ export function parseCode(
   }
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const parser = acorn.Parser.extend(tsPlugin({ jsx: needsJsx })) as any;
+    const parser = createParser(needsJsx);
     let ast = parser.parse(codeToParse, {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -118,8 +118,7 @@ export function parseCode(
     // This handles .js files that contain JSX syntax (common in React projects)
     if (!needsJsx) {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const jsxParser = acorn.Parser.extend(tsPlugin({ jsx: true })) as any;
+        const jsxParser = createParser(true);
         let ast = jsxParser.parse(codeToParse, {
           ecmaVersion: 'latest',
           sourceType: 'module',
@@ -144,4 +143,9 @@ export function parseCode(
       `Failed to parse source code: ${error instanceof Error ? error.message : 'Unknown error'}`,
     );
   }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function createParser(jsx: boolean): any {
+  return acorn.Parser.extend(tsPlugin({ jsx }), ambientModuleScope);
 }

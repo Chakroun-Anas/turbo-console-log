@@ -4,6 +4,7 @@ import {
   type FunctionDeclaration,
   type FunctionExpression,
   type ArrowFunctionExpression,
+  findAssignmentStatement,
   isIdentifier,
   isMemberExpression,
   isObjectExpression,
@@ -120,10 +121,10 @@ export function wanderingExpressionChecker(
       }
     }
 
-    // Exclude if it's a property assignment key
+    // Exclude if it's a property assignment key, but not the `id` of `[id]: x`
     if (parent.type === 'Property') {
-      const prop = parent as { key?: AcornNode };
-      if (prop.key === node) {
+      const prop = parent as { key?: AcornNode; computed?: boolean };
+      if (prop.key === node && !prop.computed) {
         return false;
       }
     }
@@ -133,7 +134,8 @@ export function wanderingExpressionChecker(
       return false;
     }
 
-    // Exclude function parameters (referenced usage)
+    // Exclude a function parameter selected in its signature, or given a new
+    // value: read in the body, it is logged as any other variable
     let current: AcornNode | undefined = parent;
     const visited = new Set<AcornNode>();
     let depth = 0;
@@ -167,7 +169,7 @@ export function wanderingExpressionChecker(
           .filter(Boolean) as string[];
 
         if (isIdentifier(node) && paramNames.includes(node.name)) {
-          return false;
+          return !isDeclaredOrWritten(node.name, func.params);
         }
         break;
       }
@@ -175,6 +177,19 @@ export function wanderingExpressionChecker(
     }
 
     return true;
+  }
+
+  function isDeclaredOrWritten(name: string, params: AcornNode[]): boolean {
+    const isDeclaredHere = params.some(
+      (param) =>
+        isIdentifier(param) &&
+        param.name === name &&
+        document.positionAt(param.start).line === selectionLine,
+    );
+    return (
+      isDeclaredHere ||
+      Boolean(findAssignmentStatement(ast, sourceCode, selectionLine, name))
+    );
   }
 
   let matched = false;

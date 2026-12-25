@@ -3,6 +3,7 @@
  */
 
 import { getLogFunction } from '../../../helpers/getLogFunction';
+import { quoteText } from '../quoteText';
 import { selectQuote } from '../selectQuote';
 
 /**
@@ -26,22 +27,21 @@ export function buildLogMessage(
   selectedVar: string,
 ): string {
   const logFn = getLogFunction(logFunction);
-  const quoteToUse = selectQuote(quote, selectedVar);
-  const message = parts.join('');
+  const label = quoteText(parts.join(''), selectQuote(quote, selectedVar));
 
   // Build message based on PHP log function type
   switch (logFn) {
     case 'var_dump':
       // var_dump("message: ", $var) - var_dump accepts multiple parameters
-      return `${logFn}(${quoteToUse}${message}${quoteToUse}, ${selectedVar});`;
+      return `${logFn}(${label}, ${selectedVar});`;
 
     case 'print_r':
       // print_r(["message: " => $var]) - print_r outputs directly to console
-      return `${logFn}([${quoteToUse}${message}${quoteToUse} => ${selectedVar}]);`;
+      return `${logFn}([${label} => ${selectedVar}]);`;
 
     case 'error_log':
     default:
       // error_log("message: " . print_r($var, true)) - error_log only takes a string message
-      return `${logFn}(${quoteToUse}${message}${quoteToUse} . print_r(${selectedVar}, true));`;
+      return `${logFn}(${label} . print_r(${selectedVar}, true));`;
   }
 }

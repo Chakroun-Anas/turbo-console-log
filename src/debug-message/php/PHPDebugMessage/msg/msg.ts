@@ -8,6 +8,8 @@ import { logMsgIndent } from './logMsgIndent';
 import { constructDebuggingMsg } from './constructDebuggingMsg';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent';
 import { insertDebugMessage } from './insertDebugMessage';
+import { lineAroundStatement } from './lineAroundStatement';
+import { findSelection, fullExpression } from './selection';
 import {
   needTransformation,
   performTransformation,
@@ -21,24 +23,26 @@ import {
  *
  * @param textEditor The text editor instance for making edits
  * @param document The text document being edited
- * @param selectedVar The selected variable name to debug (e.g., $user, $data['key'])
+ * @param selection The selected text to debug (e.g., $user, $data['key'])
  * @param lineOfSelectedVar The line number where the variable is located
  * @param tabSize The tab size setting for proper indentation
  * @param extensionProperties Configuration properties for the extension
  * @param logFunction The PHP logging function to use (error_log, var_dump, print_r)
  * @param vscodeModule Optional injected vscode module (for Pro bundle context)
  * @param phpParser Optional injected php-parser module (for Pro bundle context)
+ * @param selectionColumn Where the selection starts on its line
  */
 export function msg(
   textEditor: TextEditorEdit,
   document: TextDocument,
-  selectedVar: string,
+  selection: string,
   lineOfSelectedVar: number,
   tabSize: number,
   extensionProperties: ExtensionProperties,
   logFunction: string,
   vscodeModule?: typeof import('vscode'),
   phpParser?: unknown,
+  selectionColumn?: number,
 ): void {
   // Parse the code once and reuse the AST throughout the process
   const code = document.getText();
@@ -62,6 +66,14 @@ export function msg(
     return;
   }
 
+  const selectedVar = fullExpression(
+    ast,
+    code,
+    lineOfSelectedVar,
+    selection,
+    selectionColumn,
+  );
+
   // 2. Detect the log message context
   const logMsg: PHPLogMessage = logMessage(
     ast,
@@ -71,13 +83,17 @@ export function msg(
   );
 
   // 3. Calculate the line where log should be inserted
-  const lineOfLogMsg = logMessageLine(
+  const lineForType = logMessageLine(
     ast,
     document,
     selectedVar,
     lineOfSelectedVar,
     logMsg,
   );
+  const placed = findSelection(ast, code, lineOfSelectedVar, selectedVar);
+  const lineOfLogMsg = placed
+    ? lineAroundStatement(placed, lineForType)
+    : lineForType;
 
   // 4. Calculate indentation
   const spacesBeforeMsg = logMsgIndent(

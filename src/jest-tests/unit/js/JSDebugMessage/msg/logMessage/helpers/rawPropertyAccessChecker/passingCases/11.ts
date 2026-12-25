@@ -1,9 +1,9 @@
 export default {
-  name: 'Angular component with decorators - count is not raw property access',
+  name: 'Angular component with decorators - count is logged as this.count',
   fileExtension: '.ts',
   lines: [
     '// @ts-nocheck',
-    '// File: hello.component.ts  (REAL ANGULAR — will fail on Acorn without decorator support)',
+    '// File: hello.component.ts  (REAL ANGULAR, will fail on Acorn without decorator support)',
     "import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';",
     '',
     '@Component({',
@@ -31,4 +31,6 @@ export default {
   ],
   selectionLine: 22, // Line with "this.count++" where cursor is on "count" (0-indexed)
   selectedText: 'count',
+  // `count` alone is not declared: logging it throws a ReferenceError
+  deepObjectPath: 'this.count',
 };

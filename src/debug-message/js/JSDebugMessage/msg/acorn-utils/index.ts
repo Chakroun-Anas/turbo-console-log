@@ -119,6 +119,8 @@ export {
   type ObjectLiteralKey,
   type ObjectLiteralRoot,
 } from './objectLiteralKey';
+export { findPropertyAccessByName } from './propertyOnLine';
+export { readsBlocklessArrowParameter } from './arrowScope';
 export { findSelectionReturnStatement } from './returnStatement';
 export {
   findAssignmentStatement,

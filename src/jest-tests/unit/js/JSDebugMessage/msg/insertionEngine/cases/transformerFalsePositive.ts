@@ -77,6 +77,7 @@ export const transformerFalsePositiveCases: InsertionEngineCase[] = [
     selectionLine: 2,
     variableName: 'id',
     expectedLine: 3,
+    expectedLoggedExpression: 'id',
   },
   {
     name: 'destructured watch callback parameter is logged in the callback, not the getter',
@@ -91,6 +92,7 @@ export const transformerFalsePositiveCases: InsertionEngineCase[] = [
     selectionLine: 1,
     variableName: 'page',
     expectedLine: 2,
+    expectedLoggedExpression: 'page',
   },
   {
     name: 'Alpine object-method parameter does not transform the outer expression-bodied arrow',

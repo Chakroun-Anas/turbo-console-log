@@ -162,6 +162,7 @@ describe('msg', () => {
         tabSize,
         extensionProperties,
         'log',
+        6,
       );
 
       // Verify the orchestration flow
@@ -170,6 +171,7 @@ describe('msg', () => {
         mockDocument,
         lineOfSelectedVar,
         selectedVar,
+        6,
       );
       expect(mockLogMessageLine).toHaveBeenCalledWith(
         expect.any(Object), // AST
@@ -177,6 +179,7 @@ describe('msg', () => {
         lineOfSelectedVar,
         selectedVar,
         mockLogMsg,
+        6,
       );
       expect(mockLogMsgIndent).toHaveBeenCalledWith(
         mockDocument,

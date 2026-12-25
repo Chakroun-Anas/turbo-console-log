@@ -5,10 +5,12 @@ import {
   type ObjectLiteralKey,
   type Property,
   findObjectLiteralKey,
+  findPropertyAccessByName,
   isIdentifier,
-  isMemberExpression,
+  readsBlocklessArrowParameter,
   walk,
 } from '../../acorn-utils';
+import { needTransformation } from '../../transformer';
 
 /**
  * Helper to get text from source code at node position
@@ -25,6 +27,7 @@ export function rawPropertyAccessChecker(
   document: TextDocument,
   selectionLine: number,
   selectedText: string,
+  selectionColumn?: number,
 ): RawPropertyAccessCheck {
   // Find the selection in the line
   const lineText = document.lineAt(selectionLine).text;
@@ -53,14 +56,48 @@ export function rawPropertyAccessChecker(
     return checked(objectKeyPath(objectKey, sourceCode));
   }
 
-  const access = findPropertyAccess(
+  // 2) Property access: e.g., `person.family.mother` or `person['age']`
+  const path = propertyAccessPath(
     ast,
-    startOffset,
-    endOffset,
+    document,
+    selectionLine,
     selectedText,
-    sourceCode,
+    selectionColumn,
   );
-  return access ? checked(memberAccessPath(access)) : { isChecked: false };
+  return path === undefined ? { isChecked: false } : checked(path);
+}
+
+/**
+ * What to log for the name of a property selected alone (`files` in
+ * `event.target.files`): the whole chain, or the name as a string when the
+ * chain holds a call, that a log would run a second time. Undefined when the
+ * selection is not a property.
+ */
+export function propertyAccessPath(
+  ast: AcornNode,
+  document: TextDocument,
+  selectionLine: number,
+  selectedText: string,
+  selectionColumn?: number,
+): string | undefined {
+  const access = findPropertyAccessByName(
+    ast,
+    document,
+    selectionLine,
+    selectedText,
+    selectionColumn,
+  );
+  if (!access) return undefined;
+  // Unless the arrow is opened for the log, its parameters are out of reach
+  if (
+    readsBlocklessArrowParameter(ast, access) &&
+    !needTransformation(ast, document, selectionLine, selectedText)
+  ) {
+    return undefined;
+  }
+  return (
+    loggableText(access, document.getText()) ?? JSON.stringify(selectedText)
+  );
 }
 
 type RawPropertyAccessCheck = {
@@ -133,9 +170,14 @@ function loggableValue(
   property: Property,
   sourceCode: string,
 ): string | undefined {
-  const { value } = property;
   if (property.method || property.kind !== 'init') return undefined;
+  return loggableText(property.value, sourceCode);
+}
 
+function loggableText(
+  value: AcornNode,
+  sourceCode: string,
+): string | undefined {
   const text = getNodeText(value, sourceCode);
   if (!text) return undefined;
 
@@ -158,65 +200,6 @@ function loggableValue(
   if (!loggable) return undefined;
   if (!text.includes('\n')) return text;
   if (hasTemplate || /\/[/*]|\\\r?\n/.test(text)) return undefined;
-  return text.replace(/\s*\r?\n\s*/g, ' ');
-}
-
-/**
- * Property access matching the selection: `person.family.mother` or
- * `person['age']` (but not `this.property`).
- */
-function findPropertyAccess(
-  ast: AcornNode,
-  startOffset: number,
-  endOffset: number,
-  selectedText: string,
-  sourceCode: string,
-): AcornNode | undefined {
-  let matchedNode: AcornNode | undefined;
-
-  walk(ast, (node: AcornNode): boolean | void => {
-    if (matchedNode) return true;
-    if (!isMemberExpression(node)) return;
-    if (node.start > startOffset || node.end < endOffset) return;
-
-    const { object, property } = node;
-    // Skip this.property cases - they're not raw property access
-    if (object.type === 'ThisExpression') return;
-
-    // 2) Property access: e.g., `person.family.mother`
-    if (isIdentifier(property) && property.name === selectedText) {
-      matchedNode = node;
-      return true;
-    }
-
-    // 3) Element access: e.g., `person['age']`
-    if (node.computed) {
-      const propText = getNodeText(property, sourceCode).replace(
-        /^['"]|['"]$/g,
-        '',
-      );
-      if (propText === selectedText) {
-        matchedNode = node;
-        return true;
-      }
-    }
-  });
-
-  return matchedNode;
-}
-
-/**
- * The dotted identifier properties of a member chain, from the matched access
- * down: `person.family.mother` yields `family.mother`.
- */
-function memberAccessPath(node: AcornNode): string {
-  const pathParts: string[] = [];
-  let current: AcornNode = node;
-  while (isMemberExpression(current)) {
-    if (isIdentifier(current.property)) {
-      pathParts.unshift(current.property.name);
-    }
-    current = current.object;
-  }
-  return pathParts.join('.');
+  // A chain continues at its dot: `user\n  .name` is `user.name`
+  return text.replace(/\s*\r?\n\s*(?=\??\.)/g, '').replace(/\s*\r?\n\s*/g, ' ');
 }

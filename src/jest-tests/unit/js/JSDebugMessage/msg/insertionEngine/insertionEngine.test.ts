@@ -27,6 +27,7 @@ describe('insertion engine (end to end)', () => {
         document,
         testCase.selectionLine,
         testCase.variableName,
+        testCase.selectionColumn,
       );
       const insertionLine = line(
         ast,
@@ -34,6 +35,7 @@ describe('insertion engine (end to end)', () => {
         testCase.selectionLine,
         testCase.variableName,
         logMsg,
+        testCase.selectionColumn,
       );
       const transformation = needTransformation(
         ast,
@@ -50,6 +52,11 @@ describe('insertion engine (end to end)', () => {
       }
       if (testCase.expectedDeepObjectPath !== undefined) {
         expect(deepObjectPath).toBe(testCase.expectedDeepObjectPath);
+      }
+      if (testCase.expectedLoggedExpression !== undefined) {
+        expect(deepObjectPath || testCase.variableName).toBe(
+          testCase.expectedLoggedExpression,
+        );
       }
       if (transformation) return;
 

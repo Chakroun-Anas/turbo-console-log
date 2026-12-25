@@ -25,6 +25,7 @@ export function line(
   selectionLine: number,
   selectedVar: string,
   logMsg: LogMessage,
+  selectionColumn?: number,
 ): number {
   switch (logMsg.logMessageType) {
     case LogMessageType.WithinReturnStatement: {
@@ -65,7 +66,13 @@ export function line(
     case LogMessageType.ArrayAssignment:
       return arrayLine(ast, document, selectionLine, selectedVar);
     case LogMessageType.RawPropertyAccess:
-      return rawPropertyAccessLine(ast, document, selectionLine, selectedVar);
+      return rawPropertyAccessLine(
+        ast,
+        document,
+        selectionLine,
+        selectedVar,
+        selectionColumn,
+      );
     case LogMessageType.PropertyMethodCall:
       return propertyMethodCallLine(ast, document, selectionLine, selectedVar);
     case LogMessageType.TemplateString:

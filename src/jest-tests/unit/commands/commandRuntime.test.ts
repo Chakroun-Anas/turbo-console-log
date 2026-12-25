@@ -102,6 +102,7 @@ describe('insertForSelections', () => {
         2,
         noProps,
         'log',
+        6,
       );
     });
 
@@ -123,6 +124,7 @@ describe('insertForSelections', () => {
         2,
         noProps,
         'log',
+        6,
       );
     });
 
@@ -146,6 +148,7 @@ describe('insertForSelections', () => {
         2,
         noProps,
         'log',
+        6,
       );
       expect(debugMessage.msg).toHaveBeenNthCalledWith(
         2,
@@ -156,7 +159,24 @@ describe('insertForSelections', () => {
         2,
         noProps,
         'log',
+        6,
       );
+    });
+
+    it('tells which occurrence is selected, whatever the selection direction', async () => {
+      const debugMessage = makeDebugMessage();
+      stubLanguage('javascript', debugMessage);
+      const { editor } = makeEditorWithSelections(
+        ['console.error(error);'],
+        [sel(0, 19, 0, 14)],
+      );
+
+      await insertForSelections(editor, noProps, 'log', 2);
+
+      const [, , selectedVar, , , , , selectionColumn] = (
+        debugMessage.msg as jest.Mock
+      ).mock.calls[0];
+      expect([selectedVar, selectionColumn]).toEqual(['error', 14]);
     });
 
     it('skips blank selections in a multi-selection batch', async () => {
@@ -180,12 +200,7 @@ describe('insertForSelections', () => {
         [sel(0, 6, 0, 11)],
       );
 
-      const result = await insertForSelections(
-        editor,
-        noProps,
-        'log',
-        2,
-      );
+      const result = await insertForSelections(editor, noProps, 'log', 2);
 
       expect(result).toBe(true);
     });
@@ -213,7 +228,14 @@ describe('insertForSelections', () => {
           await insertForSelections(editor, noProps, logType, 2);
 
           expect(debugMessage.msg).toHaveBeenCalledWith(
-            editBuilder, document, 'myVar', 0, 2, noProps, expectedFn,
+            editBuilder,
+            document,
+            'myVar',
+            0,
+            2,
+            noProps,
+            expectedFn,
+            6,
           );
         },
       );
@@ -230,7 +252,14 @@ describe('insertForSelections', () => {
         await insertForSelections(editor, props, 'custom', 2);
 
         expect(debugMessage.msg).toHaveBeenCalledWith(
-          editBuilder, document, 'myVar', 0, 2, props, 'logger.info',
+          editBuilder,
+          document,
+          'myVar',
+          0,
+          2,
+          props,
+          'logger.info',
+          6,
         );
       });
 
@@ -245,7 +274,14 @@ describe('insertForSelections', () => {
         await insertForSelections(editor, noProps, 'custom', 2);
 
         expect(debugMessage.msg).toHaveBeenCalledWith(
-          editBuilder, document, 'myVar', 0, 2, noProps, 'log',
+          editBuilder,
+          document,
+          'myVar',
+          0,
+          2,
+          noProps,
+          'log',
+          6,
         );
       });
     });
@@ -258,23 +294,27 @@ describe('insertForSelections', () => {
         ['info', 'logging.info'],
         ['warn', 'logging.warning'],
         ['error', 'logging.error'],
-      ] as const)(
-        'maps %s to %s',
-        async (logType, expectedFn) => {
-          const debugMessage = makeDebugMessage();
-          stubLanguage('python', debugMessage);
-          const { editor, document, editBuilder } = makeEditorWithSelections(
-            ['value = 1'],
-            [sel(0, 0, 0, 5)],
-          );
+      ] as const)('maps %s to %s', async (logType, expectedFn) => {
+        const debugMessage = makeDebugMessage();
+        stubLanguage('python', debugMessage);
+        const { editor, document, editBuilder } = makeEditorWithSelections(
+          ['value = 1'],
+          [sel(0, 0, 0, 5)],
+        );
 
-          await insertForSelections(editor, noProps, logType, 2);
+        await insertForSelections(editor, noProps, logType, 2);
 
-          expect(debugMessage.msg).toHaveBeenCalledWith(
-            editBuilder, document, 'value', 0, 2, noProps, expectedFn,
-          );
-        },
-      );
+        expect(debugMessage.msg).toHaveBeenCalledWith(
+          editBuilder,
+          document,
+          'value',
+          0,
+          2,
+          noProps,
+          expectedFn,
+          0,
+        );
+      });
 
       it('uses the custom logFunction for the custom type', async () => {
         const debugMessage = makeDebugMessage();
@@ -288,7 +328,14 @@ describe('insertForSelections', () => {
         await insertForSelections(editor, props, 'custom', 2);
 
         expect(debugMessage.msg).toHaveBeenCalledWith(
-          editBuilder, document, 'value', 0, 2, props, 'my_logger',
+          editBuilder,
+          document,
+          'value',
+          0,
+          2,
+          props,
+          'my_logger',
+          0,
         );
       });
 
@@ -304,7 +351,14 @@ describe('insertForSelections', () => {
         await insertForSelections(editor, props, 'custom', 2);
 
         expect(debugMessage.msg).toHaveBeenCalledWith(
-          editBuilder, document, 'value', 0, 2, props, 'print',
+          editBuilder,
+          document,
+          'value',
+          0,
+          2,
+          props,
+          'print',
+          0,
         );
       });
     });
@@ -317,23 +371,27 @@ describe('insertForSelections', () => {
         ['debug', 'error_log'],
         ['warn', 'error_log'],
         ['error', 'error_log'],
-      ] as const)(
-        'maps %s to %s',
-        async (logType, expectedFn) => {
-          const debugMessage = makeDebugMessage();
-          stubLanguage('php', debugMessage);
-          const { editor, document, editBuilder } = makeEditorWithSelections(
-            ['$myVar = 1;'],
-            [sel(0, 0, 0, 6)],
-          );
+      ] as const)('maps %s to %s', async (logType, expectedFn) => {
+        const debugMessage = makeDebugMessage();
+        stubLanguage('php', debugMessage);
+        const { editor, document, editBuilder } = makeEditorWithSelections(
+          ['$myVar = 1;'],
+          [sel(0, 0, 0, 6)],
+        );
 
-          await insertForSelections(editor, noProps, logType, 2);
+        await insertForSelections(editor, noProps, logType, 2);
 
-          expect(debugMessage.msg).toHaveBeenCalledWith(
-            editBuilder, document, '$myVar', 0, 2, noProps, expectedFn,
-          );
-        },
-      );
+        expect(debugMessage.msg).toHaveBeenCalledWith(
+          editBuilder,
+          document,
+          '$myVar',
+          0,
+          2,
+          noProps,
+          expectedFn,
+          0,
+        );
+      });
 
       it('uses the custom logFunction for the custom type', async () => {
         const debugMessage = makeDebugMessage();
@@ -347,7 +405,14 @@ describe('insertForSelections', () => {
         await insertForSelections(editor, props, 'custom', 2);
 
         expect(debugMessage.msg).toHaveBeenCalledWith(
-          editBuilder, document, '$myVar', 0, 2, props, 'my_logger',
+          editBuilder,
+          document,
+          '$myVar',
+          0,
+          2,
+          props,
+          'my_logger',
+          0,
         );
       });
 
@@ -363,7 +428,14 @@ describe('insertForSelections', () => {
         await insertForSelections(editor, props, 'custom', 2);
 
         expect(debugMessage.msg).toHaveBeenCalledWith(
-          editBuilder, document, '$myVar', 0, 2, props, 'var_dump',
+          editBuilder,
+          document,
+          '$myVar',
+          0,
+          2,
+          props,
+          'var_dump',
+          0,
         );
       });
     });
@@ -375,12 +447,21 @@ describe('insertForSelections', () => {
         ['const myVar = 1;'],
         [sel(0, 6, 0, 11)],
       );
-      const props = { logFunction: undefined } as unknown as ExtensionProperties;
+      const props = {
+        logFunction: undefined,
+      } as unknown as ExtensionProperties;
 
       await insertForSelections(editor, props, 'custom', 2);
 
       expect(debugMessage.msg).toHaveBeenCalledWith(
-        editBuilder, document, 'myVar', 0, 2, props, 'log',
+        editBuilder,
+        document,
+        'myVar',
+        0,
+        2,
+        props,
+        'log',
+        6,
       );
     });
   });

@@ -75,6 +75,7 @@ describe('JSDebugMessage', () => {
         tabSize,
         extensionProperties,
         'log',
+        6,
       );
 
       expect(mockMsg).toHaveBeenCalledTimes(1);
@@ -86,6 +87,7 @@ describe('JSDebugMessage', () => {
         tabSize,
         extensionProperties,
         'log',
+        6,
       );
     });
 

@@ -143,7 +143,11 @@ export class Selection extends Range {
   active: Position;
 
   constructor(anchor: Position, active: Position) {
-    super(anchor, active);
+    // As VS Code does: `start` comes first, whatever the direction
+    const isReversed =
+      active.line < anchor.line ||
+      (active.line === anchor.line && active.character < anchor.character);
+    super(isReversed ? active : anchor, isReversed ? anchor : active);
     this.anchor = anchor;
     this.active = active;
   }

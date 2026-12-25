@@ -1,6 +1,8 @@
 /**
  * Helper function to check if the selected code is a function parameter.
  * Example: function getUser($userId) { ... }
+ *
+ * Only in the signature: in the body, the parameter can have a new value.
  */
 
 import type { Program, PHPNode } from '../../php-parser-utils/types';
@@ -49,6 +51,12 @@ function getParameterName(param: PHPNode): string | null {
   return null;
 }
 
+/** The line where the body starts, or the last one when there is no body. */
+function signatureLastLine(node: PHPNode): number {
+  const { body } = node as { body?: PHPNode };
+  return (body?.loc?.start.line ?? node.loc!.end.line) - 1;
+}
+
 export function functionParameterChecker(
   ast: Program,
   document: TextDocument,
@@ -68,7 +76,7 @@ export function functionParameterChecker(
     }
 
     const start = node.loc.start.line - 1;
-    const end = node.loc.end.line - 1;
+    const end = signatureLastLine(node);
     if (selectionLine < start || selectionLine > end) {
       return;
     }

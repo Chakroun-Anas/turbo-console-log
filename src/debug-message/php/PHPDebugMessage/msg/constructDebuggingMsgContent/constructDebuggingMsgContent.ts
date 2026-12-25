@@ -64,8 +64,8 @@ export function constructDebuggingMsgContent(
   const actualLineNum =
     lineOfLogMsg + (insertEmptyLineBeforeLogMessage ? 2 : 1);
 
-  // Ensure variable has $ prefix
-  const cleanVar = selectedVar.startsWith('$')
+  // Ensure variable has $ prefix, except for a static access: `Counter::$count`
+  const cleanVar = /^(\$|\\?\w[\w\\]*::)/.test(selectedVar)
     ? selectedVar
     : `$${selectedVar}`;
 

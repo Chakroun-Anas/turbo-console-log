@@ -1,2 +1,2 @@
-export { buildMemberPath } from './buildMemberPath';
-export { containsVariable } from './containsVariable';
+export { capturedVariables } from './capturedVariables';
+export { functionToOpen, type EmptyFunction } from './functionToOpen';

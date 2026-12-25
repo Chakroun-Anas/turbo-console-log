@@ -1,7 +1,7 @@
 import type { WithinConditionBlockLineTestCase } from '../types';
 
 export const case3: WithinConditionBlockLineTestCase = {
-  name: 'should insert before elseif block',
+  name: 'should insert at the top of the elseif branch',
   fileExtension: 'php',
   lines: [
     '<?php',
@@ -13,5 +13,5 @@ export const case3: WithinConditionBlockLineTestCase = {
   ],
   selectionLine: 3,
   variableName: '$b',
-  expectedLine: 3,
+  expectedLine: 4,
 };

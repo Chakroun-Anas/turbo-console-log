@@ -5,6 +5,7 @@ import { parseCode } from './python-parser-utils/parseCode';
 import { logMessage } from './logMessage/logMessage';
 import { line as logMessageLine } from './logMessageLine/logMessageLine';
 import { logMsgIndent } from './logMsgIndent/logMsgIndent';
+import { fullExpression } from './fullExpression';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent/constructDebuggingMsgContent';
 import { constructDebuggingMsg } from './constructDebuggingMsg/constructDebuggingMsg';
 import { insertDebugMessage } from '@/debug-message/js/JSDebugMessage/msg/insertDebugMessage/insertDebugMessage';
@@ -16,11 +17,12 @@ import {
 export function msg(
   textEditor: TextEditorEdit,
   document: TextDocument,
-  selectedVar: string,
+  selection: string,
   lineOfSelectedVar: number,
   _tabSize: number,
   extensionProperties: ExtensionProperties,
   logFunction: string,
+  selectionColumn?: number,
 ): void {
   let program;
   try {
@@ -32,6 +34,13 @@ export function msg(
     return;
   }
 
+  const selectedVar = fullExpression(
+    program,
+    document.getText(),
+    lineOfSelectedVar,
+    selection,
+    selectionColumn,
+  );
   const logMsg = logMessage(program, document, lineOfSelectedVar, selectedVar);
   const lineOfLogMsg = logMessageLine(
     program,

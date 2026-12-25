@@ -14,6 +14,7 @@ import {
   propertyAccessAssignmentChecker,
   templateStringChecker,
   ternaryChecker,
+  propertyAccessPath,
   rawPropertyAccessChecker,
   propertyMethodCallChecker,
   withinReturnStatementChecker,
@@ -26,6 +27,7 @@ export function logMessage(
   document: TextDocument,
   selectionLine: number,
   selectedVar: string,
+  selectionColumn?: number,
 ): LogMessage {
   const logMsgTypesChecks: {
     [key in LogMessageType]: () => {
@@ -50,7 +52,13 @@ export function logMessage(
     [LogMessageType.BinaryExpression]: () =>
       binaryExpressionChecker(ast, selectionLine, selectedVar),
     [LogMessageType.RawPropertyAccess]: () =>
-      rawPropertyAccessChecker(ast, document, selectionLine, selectedVar),
+      rawPropertyAccessChecker(
+        ast,
+        document,
+        selectionLine,
+        selectedVar,
+        selectionColumn,
+      ),
     [LogMessageType.PropertyMethodCall]: () =>
       propertyMethodCallChecker(ast, document, selectionLine, selectedVar),
     [LogMessageType.ObjectFunctionCallAssignment]: () =>
@@ -72,13 +80,32 @@ export function logMessage(
       ),
   };
 
+  // Whatever the type, a property selected alone is not a variable to log. A
+  // parameter is one, even next to a property of the same name:
+  // `watch(() => route.params.id, (id) => {`
+  const propertyMetadata = (
+    logMessageType: LogMessageType,
+  ): LogContextMetadata | undefined => {
+    if (logMessageType === LogMessageType.FunctionParameter) return undefined;
+    const deepObjectPath = propertyAccessPath(
+      ast,
+      document,
+      selectionLine,
+      selectedVar,
+      selectionColumn,
+    );
+    return deepObjectPath
+      ? ({ deepObjectPath } as LogContextMetadata)
+      : undefined;
+  };
+
   for (const { logMessageType } of logTypeOrder) {
     const { isChecked, metadata } =
       logMsgTypesChecks[logMessageType as keyof typeof logMsgTypesChecks]();
     if (isChecked) {
       return {
         logMessageType,
-        metadata,
+        metadata: metadata ?? propertyMetadata(logMessageType),
       };
     }
   }
