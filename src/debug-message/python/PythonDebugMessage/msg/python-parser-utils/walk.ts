@@ -94,14 +94,70 @@ export function afterStatementEndLine(
   return stmt ? offsetToLine(program, stmt.to - 1) + 1 : selectionLine + 1;
 }
 
-/** First non-`:` child of a suite (Body / MatchBody), or null. */
-function firstSuiteStatement(suite: SyntaxNode): SyntaxNode | null {
+/**
+ * First child of a suite (Body / MatchBody) that has a line of its own: not the
+ * `:`, nor a comment on the line of the `:`, which belongs to the header.
+ */
+export function firstSuiteChild(
+  program: PythonProgram,
+  suite: SyntaxNode,
+): SyntaxNode | null {
+  const headerLine = offsetToLine(program, suite.from);
   let child = suite.firstChild;
   while (child) {
-    if (child.type.name !== ':') return child;
+    const isInHeader =
+      child.type.name === ':' ||
+      (child.type.name === 'Comment' &&
+        offsetToLine(program, child.from) === headerLine);
+    if (!isInHeader) return child;
     child = child.nextSibling;
   }
   return null;
+}
+
+/** Whether `child`, the first of the suite of `owner`, documents it. */
+function isDocstring(owner: SyntaxNode | null, child: SyntaxNode): boolean {
+  return (
+    ['FunctionDefinition', 'ClassDefinition'].includes(
+      owner?.type.name ?? '',
+    ) &&
+    child.type.name === 'ExpressionStatement' &&
+    ['String', 'ContinuedString'].includes(child.firstChild?.type.name ?? '')
+  );
+}
+
+/**
+ * The 0-based line where a log goes at the top of a suite: its first line, or
+ * the one under the docstring, which only documents when it stays first. Null
+ * when the suite has nothing in it.
+ */
+function topOfSuiteLine(
+  program: PythonProgram,
+  suite: SyntaxNode,
+): number | null {
+  const first = firstSuiteChild(program, suite);
+  if (!first) return null;
+  return isDocstring(suite.parent, first)
+    ? offsetToLine(program, first.to - 1) + 1
+    : offsetToLine(program, first.from);
+}
+
+/**
+ * The suite of the statement on `headerLine` whose top is `logLine`, or null
+ * when a log on that line is not at the top of one.
+ */
+export function suiteWithTopAt(
+  program: PythonProgram,
+  headerLine: number,
+  logLine: number,
+): SyntaxNode | null {
+  const stmt = findStatementAtLine(program, headerLine);
+  const body = stmt && findChild(stmt, 'Body');
+  return body &&
+    offsetToLine(program, body.from) >= headerLine &&
+    topOfSuiteLine(program, body) === logLine
+    ? body
+    : null;
 }
 
 /**
@@ -116,8 +172,8 @@ function findSuiteWithColonOnLine(
 ): SyntaxNode | null {
   const first = root.firstChild;
   if (
-    first &&
-    first.type.name === ':' &&
+    ['Body', 'MatchBody'].includes(root.type.name) &&
+    first?.type.name === ':' &&
     offsetToLine(program, first.from) === line
   ) {
     return root;
@@ -161,19 +217,18 @@ export function wanderingExpressionLine(
 
   const suite = findSuiteWithColonOnLine(program, stmt, selectionLine);
   if (suite) {
-    const target = firstSuiteStatement(suite);
-    if (target) return offsetToLine(program, target.from);
+    const top = topOfSuiteLine(program, suite);
+    if (top !== null) return top;
   }
 
   return afterStatementEndLine(program, selectionLine);
 }
 
 /**
- * Return the 0-based line of the first real statement inside the given node's
- * `Body` (a `FunctionDefinition`, `ForStatement`, etc.), skipping the leading
- * `:` token that Lezer places as the Body's first child. Used to insert a log
- * at the top of a function/loop body. Falls back to the line after the node's
- * header when no body statement is found.
+ * Return the 0-based line at the top of the given node's `Body` (a
+ * `FunctionDefinition`, `ForStatement`, etc.), under the docstring if there is
+ * one. Used to insert a log at the top of a function/loop body. Falls back to
+ * the line after the node's header when the body is empty.
  */
 export function firstBodyStatementLine(
   program: PythonProgram,
@@ -181,24 +236,17 @@ export function firstBodyStatementLine(
 ): number {
   const headerLine = offsetToLine(program, stmt.from);
   const body = findChild(stmt, 'Body');
-  if (body) {
-    let child = body.firstChild;
-    while (child) {
-      if (child.type.name !== ':') {
-        const childLine = offsetToLine(program, child.from);
-        // Single-line suite (e.g. `def f(x): return x`): the body sits on the
-        // header line itself, so there is no separate line to insert into.
-        // Fall back to after the statement rather than ABOVE the header (which
-        // would reference a not-yet-in-scope name).
-        if (childLine === headerLine) {
-          return offsetToLine(program, stmt.to - 1) + 1;
-        }
-        return childLine;
-      }
-      child = child.nextSibling;
-    }
+  const first = body && firstSuiteChild(program, body);
+  if (!body || !first) return headerLine + 1;
+
+  // Single-line suite (e.g. `def f(x): return x`): the body sits on the header
+  // line itself, so there is no separate line to insert into. Fall back to
+  // after the statement rather than ABOVE the header (which would reference a
+  // not-yet-in-scope name).
+  if (offsetToLine(program, first.from) === offsetToLine(program, body.from)) {
+    return offsetToLine(program, stmt.to - 1) + 1;
   }
-  return headerLine + 1;
+  return topOfSuiteLine(program, body) ?? headerLine + 1;
 }
 
 /**

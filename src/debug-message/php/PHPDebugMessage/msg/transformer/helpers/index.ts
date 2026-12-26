@@ -1,2 +1,3 @@
 export { capturedVariables } from './capturedVariables';
-export { functionToOpen, type EmptyFunction } from './functionToOpen';
+export { codeToOpen } from './codeToOpen';
+export { type EmptyFunction } from './functionToOpen';

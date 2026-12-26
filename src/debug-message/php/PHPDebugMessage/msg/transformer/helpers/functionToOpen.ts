@@ -6,7 +6,7 @@ import type {
   Method,
   PHPNode,
 } from '../../php-parser-utils';
-import { findSelection } from '../../selection';
+import type { PlacedNode } from '../../selection';
 
 export type EmptyFunction = (PHPFunction | Method | Closure) & { body: Block };
 
@@ -26,21 +26,11 @@ function isEmptyOnOneLine(node: PHPNode): node is EmptyFunction {
  * The function to rewrite so that it can hold a log for the selection: the
  * arrow function where it is written, or the empty function it is a parameter
  * of. Null when a log can go on a line of its own.
- *
- * @param selectedVar The selected expression, with or without its `$`
  */
-export function functionToOpen(
-  ast: PHPNode,
-  source: string,
-  line: number,
-  selectedVar: string,
-): ArrowFunc | EmptyFunction | null {
-  const selection =
-    findSelection(ast, source, line, selectedVar) ??
-    findSelection(ast, source, line, `$${selectedVar}`);
-  if (!selection) return null;
-
-  const owner = [...selection.ancestors]
+export function functionToOpen({
+  ancestors,
+}: PlacedNode): ArrowFunc | EmptyFunction | null {
+  const owner = [...ancestors]
     .reverse()
     .find(({ kind }) => FUNCTION_KINDS.includes(kind));
   if (!owner?.loc) return null;

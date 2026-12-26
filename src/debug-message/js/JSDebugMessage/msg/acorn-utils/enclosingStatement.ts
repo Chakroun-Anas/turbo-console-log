@@ -129,13 +129,24 @@ export function statementLines(
   document: TextDocument,
   statement: AcornNode,
 ): StatementLines {
-  const chain = ancestorChain(ast, statement);
-  const outer = chain[climbWrappers(chain, chain.length - 1, false)];
+  const outer = outsideBracelessBodies(ast, statement);
   const before = statementAnchorStart(ast, statement, document.getText());
   return {
     before: before === undefined ? undefined : document.positionAt(before).line,
     after: document.positionAt(outer.end).line + 1,
   };
+}
+
+/**
+ * `statement`, or the outermost statement it is the body of when written
+ * without braces (`if (a)\n  x();\nelse\n  y();` for `x();`).
+ */
+export function outsideBracelessBodies(
+  ast: AcornNode,
+  statement: AcornNode,
+): AcornNode {
+  const chain = ancestorChain(ast, statement);
+  return chain[climbWrappers(chain, chain.length - 1, false)];
 }
 
 /**

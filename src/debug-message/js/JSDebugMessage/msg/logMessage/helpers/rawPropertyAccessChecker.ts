@@ -1,4 +1,4 @@
-import { Position, TextDocument } from 'vscode';
+import { TextDocument } from 'vscode';
 import { LogContextMetadata } from '@/entities';
 import {
   type AcornNode,
@@ -8,6 +8,7 @@ import {
   findPropertyAccessByName,
   isIdentifier,
   readsBlocklessArrowParameter,
+  selectionStart,
   walk,
 } from '../../acorn-utils';
 import { needTransformation } from '../../transformer';
@@ -30,12 +31,15 @@ export function rawPropertyAccessChecker(
   selectionColumn?: number,
 ): RawPropertyAccessCheck {
   // Find the selection in the line
-  const lineText = document.lineAt(selectionLine).text;
-  const charIndex = lineText.indexOf(selectedText);
-  if (charIndex === -1) {
+  const startOffset = selectionStart(
+    document,
+    selectionLine,
+    selectedText,
+    selectionColumn,
+  );
+  if (startOffset === undefined) {
     return { isChecked: false };
   }
-  const startOffset = document.offsetAt(new Position(selectionLine, charIndex));
   const endOffset = startOffset + selectedText.length;
 
   const sourceCode = document.getText();
@@ -91,7 +95,13 @@ export function propertyAccessPath(
   // Unless the arrow is opened for the log, its parameters are out of reach
   if (
     readsBlocklessArrowParameter(ast, access) &&
-    !needTransformation(ast, document, selectionLine, selectedText)
+    !needTransformation(
+      ast,
+      document,
+      selectionLine,
+      selectedText,
+      selectionColumn,
+    )
   ) {
     return undefined;
   }

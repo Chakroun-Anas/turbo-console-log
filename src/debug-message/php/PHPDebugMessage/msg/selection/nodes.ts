@@ -29,7 +29,7 @@ function isNode(value: unknown): value is PHPNode {
 }
 
 /** Every node below `node`, whatever its kind. */
-function childNodes(node: PHPNode): PHPNode[] {
+export function childNodes(node: PHPNode): PHPNode[] {
   return Object.entries(node)
     .filter(([key]) => !/comments$/i.test(key))
     .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))

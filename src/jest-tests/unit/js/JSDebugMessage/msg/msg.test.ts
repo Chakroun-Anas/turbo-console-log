@@ -197,6 +197,7 @@ describe('msg', () => {
         mockDocument,
         lineOfSelectedVar,
         selectedVar,
+        6, // selectionColumn
       );
       expect(mockInsertDebugMessage).toHaveBeenCalledWith(
         mockDocument,
@@ -265,6 +266,7 @@ describe('msg', () => {
         mockDocument,
         lineOfSelectedVar,
         selectedVar,
+        undefined, // selectionColumn
       );
       expect(mockPerformTransformation).toHaveBeenCalledWith(
         expect.any(Object), // AST
@@ -276,6 +278,7 @@ describe('msg', () => {
           addSemicolonInTheEnd: true,
           tabSize: 2,
         },
+        undefined, // selectionColumn
       );
       expect(mockApplyTransformedCode).toHaveBeenCalledWith(
         mockDocument,

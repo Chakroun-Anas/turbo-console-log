@@ -299,8 +299,11 @@ describe('logMessage', () => {
         expect(result.logMessageType).toBe(type);
 
         // Check the correct signature based on checker type
-        // The only checker that needs the column of the selection
-        if (checker === rawPropertyAccessChecker) {
+        // The checkers that need the column of the selection
+        if (
+          checker === rawPropertyAccessChecker ||
+          checker === propertyMethodCallChecker
+        ) {
           expect(checker).toHaveBeenCalledWith(
             ast,
             mockDocument,
@@ -316,7 +319,6 @@ describe('logMessage', () => {
           checker === functionParameterChecker ||
           checker === templateStringChecker ||
           checker === ternaryChecker ||
-          checker === propertyMethodCallChecker ||
           checker === wanderingExpressionChecker ||
           checker === propertyAccessAssignmentChecker
         ) {

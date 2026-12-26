@@ -1,23 +1,11 @@
 import type { PHPNode } from '../php-parser-utils/types';
-import { statementAround, type PlacedNode } from '../selection';
-
-/** Whether the selection is in a `return`, a `throw` or an `exit`: the code after never runs. */
-function leaves({ node, ancestors }: PlacedNode, statement: PHPNode): boolean {
-  const path = [...ancestors, node];
-  return path
-    .slice(path.indexOf(statement))
-    .some(({ kind }) => ['return', 'throw', 'exit'].includes(kind));
-}
-
-/** Whether the selection is what an assignment writes to. */
-function isWritten({ node, ancestors }: PlacedNode): boolean {
-  const path = [...ancestors, node];
-  return ancestors.some(
-    (ancestor, index) =>
-      ['assign', 'assignref'].includes(ancestor.kind) &&
-      (ancestor as { left?: PHPNode }).left === path[index + 1],
-  );
-}
+import {
+  isWritten,
+  leaves,
+  placeAround,
+  statementAround,
+  type PlacedNode,
+} from '../selection';
 
 /** Whether the selection is declared in the signature of a function. */
 function isParameter({ node, ancestors }: PlacedNode): boolean {
@@ -65,7 +53,8 @@ function blockOf(node: PHPNode): PHPNode | undefined {
  * @param selection The selected expression and the nodes around it
  * @param proposedLine The line found for the type of the log
  * @returns `proposedLine` when it is right, else the first line of the
- * statement, or the line after it when it writes to the selection
+ * statement, or the line after it when it writes to the selection. A statement
+ * in a block written on one line gives way to the one that holds the block.
  */
 export function lineAroundStatement(
   selection: PlacedNode,
@@ -74,14 +63,18 @@ export function lineAroundStatement(
   const statement = statementAround(selection);
   if (!statement?.loc || isParameter(selection)) return proposedLine;
 
+  const lineBefore = (): number =>
+    placeAround(selection, statement, 'before').statement.loc!.start.line - 1;
+  const lineAfter = (): number =>
+    placeAround(selection, statement, 'after').statement.loc!.end.line;
   const firstLine = statement.loc.start.line - 1;
   const nextLine = statement.loc.end.line;
-  if (leaves(selection, statement)) return firstLine;
-  if (proposedLine === firstLine || proposedLine === nextLine) {
-    return proposedLine;
-  }
+
+  if (leaves(selection, statement)) return lineBefore();
+  if (proposedLine === firstLine) return lineBefore();
+  if (proposedLine === nextLine) return lineAfter();
   if (isInBlockOf(statement, proposedLine)) return proposedLine;
 
   const isMultiLine = nextLine - firstLine > 1;
-  return isMultiLine && !isWritten(selection) ? firstLine : nextLine;
+  return isMultiLine && !isWritten(selection) ? lineBefore() : lineAfter();
 }

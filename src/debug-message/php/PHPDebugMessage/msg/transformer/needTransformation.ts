@@ -1,6 +1,6 @@
 import type { TextDocument } from 'vscode';
 import type { PHPNode } from '../php-parser-utils';
-import { functionToOpen } from './helpers';
+import { codeToOpen } from './helpers';
 
 /**
  * Determines if a PHP code transformation is needed before inserting a debug log.
@@ -8,6 +8,7 @@ import { functionToOpen } from './helpers';
  * Transformation is needed for:
  * 1. Arrow functions (fn($x) => ...) - they need to be converted to regular functions
  * 2. Functions, methods and closures with an empty body, for one of their parameters
+ * 3. Blocks written on one line, for what has its value only in them
  *
  * @param ast - The parsed PHP AST
  * @param document - The VS Code text document
@@ -21,7 +22,5 @@ export function needTransformation(
   line: number,
   selectedVar: string,
 ): boolean {
-  return Boolean(
-    ast && functionToOpen(ast, document.getText(), line, selectedVar),
-  );
+  return Boolean(ast && codeToOpen(ast, document.getText(), line, selectedVar));
 }

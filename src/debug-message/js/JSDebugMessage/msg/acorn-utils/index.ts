@@ -106,6 +106,7 @@ export {
 export {
   findEnclosingStatement,
   isInStatementHead,
+  outsideBracelessBodies,
   ifConsequentBlock,
   ifBodyFirstLine,
   statementAnchorStart,
@@ -120,6 +121,10 @@ export {
   type ObjectLiteralRoot,
 } from './objectLiteralKey';
 export { findPropertyAccessByName } from './propertyOnLine';
+export { selectionStart } from './selectionStart';
+export { nodesAround } from './nodesAround';
+export { isInCondition, isReadInOwnValue } from './readInOwnValue';
+export { lineOutsideStatementParts } from './statementParts';
 export { readsBlocklessArrowParameter } from './arrowScope';
 export { findSelectionReturnStatement } from './returnStatement';
 export {

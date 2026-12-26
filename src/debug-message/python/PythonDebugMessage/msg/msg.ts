@@ -9,6 +9,7 @@ import { fullExpression } from './fullExpression';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent/constructDebuggingMsgContent';
 import { constructDebuggingMsg } from './constructDebuggingMsg/constructDebuggingMsg';
 import { insertDebugMessage } from '@/debug-message/js/JSDebugMessage/msg/insertDebugMessage/insertDebugMessage';
+import { openBlock, placeInOneLineBlock } from './oneLineBlock';
 import {
   isLoggingModuleImported,
   loggingImportInsertLine,
@@ -19,7 +20,7 @@ export function msg(
   document: TextDocument,
   selection: string,
   lineOfSelectedVar: number,
-  _tabSize: number,
+  tabSize: number,
   extensionProperties: ExtensionProperties,
   logFunction: string,
   selectionColumn?: number,
@@ -42,13 +43,22 @@ export function msg(
     selectionColumn,
   );
   const logMsg = logMessage(program, document, lineOfSelectedVar, selectedVar);
-  const lineOfLogMsg = logMessageLine(
-    program,
-    document,
-    selectedVar,
-    lineOfSelectedVar,
-    logMsg,
-  );
+  const place = placeInOneLineBlock(program, document.getText(), {
+    text: selection,
+    expression: selectedVar,
+    line: lineOfSelectedVar,
+    column: selectionColumn,
+  });
+  const lineOfLogMsg =
+    place && 'line' in place
+      ? place.line
+      : logMessageLine(
+          program,
+          document,
+          selectedVar,
+          lineOfSelectedVar,
+          logMsg,
+        );
   const spacesBeforeMsg = logMsgIndent(
     program,
     document,
@@ -71,14 +81,25 @@ export function msg(
     logFunction,
   );
 
-  insertDebugMessage(
-    document,
-    textEditor,
-    lineOfLogMsg,
-    debuggingMsg,
-    extensionProperties.insertEmptyLineBeforeLogMessage,
-    extensionProperties.insertEmptyLineAfterLogMessage,
-  );
+  if (place && 'toOpen' in place) {
+    openBlock(
+      textEditor,
+      document,
+      program,
+      place.toOpen,
+      debuggingMsg,
+      tabSize,
+    );
+  } else {
+    insertDebugMessage(
+      document,
+      textEditor,
+      lineOfLogMsg,
+      debuggingMsg,
+      extensionProperties.insertEmptyLineBeforeLogMessage,
+      extensionProperties.insertEmptyLineAfterLogMessage,
+    );
+  }
 
   // `logging.*` functions need the module imported (`print` is a builtin). Add
   // `import logging` idempotently, in this same edit so VS Code resolves both

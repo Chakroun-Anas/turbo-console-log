@@ -42,6 +42,7 @@ describe('insertion engine (end to end)', () => {
         document,
         testCase.selectionLine,
         testCase.variableName,
+        testCase.selectionColumn,
       );
       const deepObjectPath = (logMsg.metadata as LogContextMetadata | undefined)
         ?.deepObjectPath;

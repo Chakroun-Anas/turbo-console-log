@@ -1,6 +1,6 @@
 import { TextDocument } from 'vscode';
 import { LogMessage, LogMessageType } from '@/entities';
-import { type AcornNode } from '../acorn-utils';
+import { lineOutsideStatementParts, type AcornNode } from '../acorn-utils';
 import {
   ternaryExpressionLine,
   objectLiteralLine,
@@ -19,7 +19,30 @@ import {
   wanderingExpressionLine,
 } from './helpers';
 
+/** The zero-based line where the log of the selection is inserted. */
 export function line(
+  ast: AcornNode,
+  document: TextDocument,
+  selectionLine: number,
+  selectedVar: string,
+  logMsg: LogMessage,
+  selectionColumn?: number,
+): number {
+  return lineOutsideStatementParts(
+    ast,
+    document,
+    lineForType(
+      ast,
+      document,
+      selectionLine,
+      selectedVar,
+      logMsg,
+      selectionColumn,
+    ),
+  );
+}
+
+function lineForType(
   ast: AcornNode,
   document: TextDocument,
   selectionLine: number,
@@ -74,7 +97,13 @@ export function line(
         selectionColumn,
       );
     case LogMessageType.PropertyMethodCall:
-      return propertyMethodCallLine(ast, document, selectionLine, selectedVar);
+      return propertyMethodCallLine(
+        ast,
+        document,
+        selectionLine,
+        selectedVar,
+        selectionColumn,
+      );
     case LogMessageType.TemplateString:
       return templateStringLine(ast, document, selectionLine, selectedVar);
     case LogMessageType.BinaryExpression:

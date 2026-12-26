@@ -1,4 +1,4 @@
-import { TextDocument, Position } from 'vscode';
+import { TextDocument } from 'vscode';
 import {
   findAssignmentStatement,
   findEnclosingStatement,
@@ -8,6 +8,7 @@ import {
   isInStatementHead,
   isProperty,
   isVariableDeclaration,
+  selectionStart,
   statementLines,
   walk,
   type AcornNode,
@@ -24,11 +25,14 @@ export function rawPropertyAccessLine(
   variableName: string,
   selectionColumn?: number,
 ): number {
-  const lineText = document.lineAt(selectionLine).text;
-  const charIndex = lineText.indexOf(variableName);
-  if (charIndex === -1) return selectionLine + 1;
+  const offsetStart = selectionStart(
+    document,
+    selectionLine,
+    variableName,
+    selectionColumn,
+  );
+  if (offsetStart === undefined) return selectionLine + 1;
 
-  const offsetStart = document.offsetAt(new Position(selectionLine, charIndex));
   const offsetEnd = offsetStart + variableName.length;
 
   const objectKey = findObjectLiteralKey(

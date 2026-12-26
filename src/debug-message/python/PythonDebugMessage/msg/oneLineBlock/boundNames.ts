@@ -1,0 +1,91 @@
+import type { SyntaxNode } from '../python-parser-utils/types';
+
+export function childrenOf(node: SyntaxNode): SyntaxNode[] {
+  const children: SyntaxNode[] = [];
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    children.push(child);
+  }
+  return children;
+}
+
+function descendants(node: SyntaxNode): SyntaxNode[] {
+  return [node, ...childrenOf(node).flatMap(descendants)];
+}
+
+/** The variables and properties in `node`: `x` and `self.y` in `x, self.y`. */
+function namesIn(node: SyntaxNode): SyntaxNode[] {
+  return descendants(node).filter(({ type }) =>
+    ['VariableName', 'MemberExpression'].includes(type.name),
+  );
+}
+
+/** What a statement gives a value to. */
+export function writtenNames(statement: SyntaxNode): SyntaxNode[] {
+  return descendants(statement).flatMap((node) => {
+    if (
+      !['AssignStatement', 'UpdateStatement', 'NamedExpression'].includes(
+        node.type.name,
+      )
+    ) {
+      return [];
+    }
+    // Every name before the last operator: `a = b = 1` writes both
+    const children = childrenOf(node);
+    const operator = children
+      .filter(({ type }) => ['AssignOp', 'UpdateOp'].includes(type.name))
+      .pop();
+    return children
+      .filter(({ type, to }) =>
+        Boolean(operator && type.name !== 'TypeDef' && to <= operator.from),
+      )
+      .flatMap(namesIn);
+  });
+}
+
+/** The children written between the previous block of the statement and `body`. */
+function headerOf(body: SyntaxNode): SyntaxNode[] {
+  const header: SyntaxNode[] = [];
+  for (
+    let part = body.prevSibling;
+    part && part.type.name !== 'Body';
+    part = part.prevSibling
+  ) {
+    header.unshift(part);
+  }
+  return header;
+}
+
+/** The names that get their value when `body` starts: parameters, loop items, `as` names. */
+export function boundNames(body: SyntaxNode): SyntaxNode[] {
+  const header = headerOf(body);
+  const typeOf = (node?: SyntaxNode): string => node?.type.name ?? '';
+
+  switch (body.parent?.type.name) {
+    case 'FunctionDefinition':
+      return header
+        .filter((node) => typeOf(node) === 'ParamList')
+        .flatMap(childrenOf)
+        .filter(
+          (node, index, parts) =>
+            typeOf(node) === 'VariableName' &&
+            typeOf(parts[index - 1]) !== 'AssignOp',
+        );
+    case 'ForStatement':
+      return header
+        .slice(0, header.findIndex((node) => typeOf(node) === 'in') + 1)
+        .flatMap(namesIn);
+    case 'WithStatement':
+    case 'TryStatement':
+      return header
+        .filter((_, index) => typeOf(header[index - 1]) === 'as')
+        .flatMap(namesIn);
+    case 'MatchClause':
+      return header
+        .flatMap(descendants)
+        .filter((node) => typeOf(node) === 'CapturePattern')
+        .flatMap(namesIn);
+    default:
+      // `if (match := find()):`
+      return header.flatMap(writtenNames);
+  }
+}

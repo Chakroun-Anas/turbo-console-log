@@ -1,6 +1,10 @@
 import { TextDocument } from 'vscode';
 import { LogMessageType, LogMessage, LogContextMetadata } from '@/entities';
-import { type AcornNode } from '../acorn-utils';
+import {
+  isInCondition,
+  isReadInOwnValue,
+  type AcornNode,
+} from '../acorn-utils';
 import {
   arrayAssignmentChecker,
   binaryExpressionChecker,
@@ -21,6 +25,20 @@ import {
   withinConditionBlockChecker,
   wanderingExpressionChecker,
 } from './helpers';
+
+/** What declares or assigns the selected name, on any line of its value. */
+const ASSIGNMENT_TYPES = new Set([
+  LogMessageType.NamedFunctionAssignment,
+  LogMessageType.ObjectFunctionCallAssignment,
+  LogMessageType.FunctionCallAssignment,
+  LogMessageType.PropertyAccessAssignment,
+  LogMessageType.ObjectLiteral,
+  LogMessageType.ArrayAssignment,
+  LogMessageType.TemplateString,
+  LogMessageType.Ternary,
+  LogMessageType.BinaryExpression,
+  LogMessageType.PrimitiveAssignment,
+]);
 
 export function logMessage(
   ast: AcornNode,
@@ -60,7 +78,13 @@ export function logMessage(
         selectionColumn,
       ),
     [LogMessageType.PropertyMethodCall]: () =>
-      propertyMethodCallChecker(ast, document, selectionLine, selectedVar),
+      propertyMethodCallChecker(
+        ast,
+        document,
+        selectionLine,
+        selectedVar,
+        selectionColumn,
+      ),
     [LogMessageType.ObjectFunctionCallAssignment]: () =>
       objectFunctionCallAssignmentChecker(ast, selectionLine, selectedVar),
     [LogMessageType.FunctionCallAssignment]: () =>
@@ -99,17 +123,54 @@ export function logMessage(
       : undefined;
   };
 
+  const isReadOnly = isReadInOwnValue(
+    ast,
+    document,
+    selectionLine,
+    selectedVar,
+    selectionColumn,
+  );
+
+  const doesNotFitRead = (logMessageType: LogMessageType): boolean =>
+    ASSIGNMENT_TYPES.has(logMessageType) ||
+    // The condition can be the one of a statement further out
+    (logMessageType === LogMessageType.WithinConditionBlock &&
+      !isInCondition(
+        ast,
+        document,
+        selectionLine,
+        selectedVar,
+        selectionColumn,
+      ));
+
   for (const { logMessageType } of logTypeOrder) {
+    if (isReadOnly && doesNotFitRead(logMessageType)) continue;
     const { isChecked, metadata } =
       logMsgTypesChecks[logMessageType as keyof typeof logMsgTypesChecks]();
     if (isChecked) {
       return {
         logMessageType,
-        metadata: metadata ?? propertyMetadata(logMessageType),
+        metadata:
+          logMessageType === LogMessageType.RawPropertyAccess
+            ? metadata
+            : withPath(
+                metadata as LogContextMetadata | undefined,
+                propertyMetadata(logMessageType),
+              ),
       };
     }
   }
   return {
-    logMessageType: LogMessageType.PrimitiveAssignment,
+    logMessageType: isReadOnly
+      ? LogMessageType.WanderingExpression
+      : LogMessageType.PrimitiveAssignment,
   };
+}
+
+/** What the checker found, with the path of a property selected alone. */
+function withPath(
+  found: LogContextMetadata | undefined,
+  path: LogContextMetadata | undefined,
+): LogContextMetadata | undefined {
+  return found && path ? { ...found, ...path } : (found ?? path);
 }

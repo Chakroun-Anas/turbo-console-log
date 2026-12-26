@@ -7,6 +7,11 @@ import {
   isIdentifier,
   isObjectExpression,
   isProperty,
+  isPropertyDefinition,
+  findPropertyAccessByName,
+  nodesAround,
+  readsBlocklessArrowParameter,
+  selectionStart,
   patternBindingIdentifiers,
   type AcornNode,
   type ArrowFunctionExpression,
@@ -54,6 +59,8 @@ const IGNORED_KEYS = new Set([
  * Only a function that owns the selection qualifies, so a same-line arrow that
  * merely mentions the name as a member property (`state.auth.user`), an object
  * key (`{ status: v }`) or inside a nested function is left alone:
+ * - a property selected alone (`price` in `(item) => item.price`) is read
+ *   through a parameter: the arrow around it is rewritten;
  * - a parameter binding the name on that line wins: its function is rewritten
  *   when its body has no line of its own to receive the log (an expression
  *   body, or a block whose content or closing brace sits on the brace line);
@@ -63,6 +70,28 @@ const IGNORED_KEYS = new Set([
  *   the line (`(u) => ({ id: u.id })`): the key is then the selection itself.
  */
 export function findTransformationTarget(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  const arrow = arrowOfProperty(
+    ast,
+    document,
+    line,
+    selectedVar,
+    selectionColumn,
+  );
+  if (arrow) return arrow;
+
+  return (
+    ownerOfName(ast, document, line, selectedVar) ??
+    arrowInClassField(ast, document, line, selectedVar, selectionColumn)
+  );
+}
+
+function ownerOfName(
   ast: AcornNode,
   document: TextDocument,
   line: number,
@@ -92,6 +121,59 @@ export function findTransformationTarget(
         owner !== undefined && hasExpressionBody(owner),
     ),
   );
+}
+
+/** The arrow without a block whose parameter the selected property is read from. */
+function arrowOfProperty(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  const access = findPropertyAccessByName(
+    ast,
+    document,
+    line,
+    selectedVar,
+    selectionColumn,
+  );
+  if (!access || !readsBlocklessArrowParameter(ast, access)) return undefined;
+
+  const owner = nodesAround(ast, access.start, access.end)
+    .filter(isFunctionNode)
+    .pop();
+  return owner?.body &&
+    hasExpressionBody(owner) &&
+    owner.body.start <= access.start
+    ? owner
+    : undefined;
+}
+
+/**
+ * The arrow without a block around a selection in a class field, `this.items`
+ * in `count = computed(() => this.items.length)`: the only place for its log.
+ */
+function arrowInClassField(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  const start = selectionStart(document, line, selectedVar, selectionColumn);
+  if (start === undefined) return undefined;
+
+  const nodes = nodesAround(ast, start, start + selectedVar.length);
+  const inField = nodes.slice(nodes.map(isPropertyDefinition).indexOf(true));
+  const owner = inField.filter(isFunctionNode).pop();
+  return isPropertyDefinition(inField[0]) &&
+    !inField.some(isBlockStatement) &&
+    owner?.body &&
+    owner.body.start <= start &&
+    hasExpressionBody(owner)
+    ? owner
+    : undefined;
 }
 
 function collectOccurrences(

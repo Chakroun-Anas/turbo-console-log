@@ -33,7 +33,7 @@ const at = (
   expectedLine: selectionLine + 1,
 });
 
-// `state` only exists inside its arrow function, where a log has no room
+// `state` only exists inside its arrow function, which is opened for the log
 const selector = [
   'export function Counter({ limit }: Props) {',
   '  const counter = useSelector((state) => state.counter);',
@@ -48,6 +48,7 @@ const inSelector = (
   selectionLine: number,
   variableName: string,
   expectedLoggedExpression: string,
+  expectsTransformation: boolean,
 ): InsertionEngineCase => ({
   name: `same name twice: last \`${variableName}\` of \`${selector[selectionLine].trim()}\``,
   fileExtension: '.tsx',
@@ -56,6 +57,7 @@ const inSelector = (
   variableName,
   selectionColumn: selector[selectionLine].lastIndexOf(variableName),
   expectedLoggedExpression,
+  expectsTransformation,
   expectedLine: selectionLine + 1,
 });
 
@@ -65,10 +67,10 @@ export const sameNameTwiceCases: InsertionEngineCase[] = [
   at(3, 'error', 'last', 'error'),
   at(4, 'error', 'first', 'saved.error'),
   at(4, 'error', 'last', 'error'),
-  inSelector(1, 'counter', 'counter'),
-  inSelector(2, 'total', 'total'),
-  inSelector(3, 'max', 'limit.max'),
-  inSelector(4, 'isServer', 'isServer'),
+  inSelector(1, 'counter', 'state.counter', true),
+  inSelector(2, 'total', 'cart.total', true),
+  inSelector(3, 'max', 'limit.max', false),
+  inSelector(4, 'isServer', 'caller.isServer', true),
   {
     name: 'property of an arrow parameter: printed whole when the arrow is opened',
     fileExtension: '.ts',

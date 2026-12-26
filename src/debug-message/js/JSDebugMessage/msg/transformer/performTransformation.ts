@@ -22,6 +22,7 @@ export function performTransformation(
   selectedVar: string,
   debuggingMsg: string,
   options: TransformationOptions,
+  selectionColumn?: number,
 ): string {
   const sourceCode = document.getText();
   if (!ast) {
@@ -29,7 +30,13 @@ export function performTransformation(
   }
 
   // Rewrite exactly the function needTransformation decided on.
-  const target = findTransformationTarget(ast, document, line, selectedVar);
+  const target = findTransformationTarget(
+    ast,
+    document,
+    line,
+    selectedVar,
+    selectionColumn,
+  );
   if (!target) {
     return sourceCode; // No transformation applied
   }

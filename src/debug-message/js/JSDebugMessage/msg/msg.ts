@@ -17,7 +17,8 @@ import { omit } from './helpers/omit';
 import { constructDebuggingMsg } from './constructDebuggingMsg';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent';
 import { insertDebugMessage } from './insertDebugMessage';
-import { parseCode } from './acorn-utils';
+import { classFieldLog, type ClassFieldLog } from './classField';
+import { parseCode, type AcornNode } from './acorn-utils';
 
 /**
  * Main function to generate and insert debugging messages into the document.
@@ -57,6 +58,27 @@ export function msg(
     // Show error notification to the user
     window.showErrorMessage(
       `Turbo AST: ${error instanceof Error ? error.message : 'Unknown error'}`,
+    );
+    return;
+  }
+
+  const fieldLog = classFieldLog(
+    ast,
+    document,
+    lineOfSelectedVar,
+    selectedVar,
+    tabSize,
+    selectionColumn,
+  );
+  if (fieldLog) {
+    insertClassFieldLog(
+      fieldLog,
+      ast,
+      textEditor,
+      document,
+      lineOfSelectedVar,
+      extensionProperties,
+      logFunction,
     );
     return;
   }
@@ -107,7 +129,15 @@ export function msg(
   );
 
   // Handle code transformation if needed
-  if (needTransformation(ast, document, lineOfSelectedVar, selectedVar)) {
+  if (
+    needTransformation(
+      ast,
+      document,
+      lineOfSelectedVar,
+      selectedVar,
+      selectionColumn,
+    )
+  ) {
     const transformedCode = performTransformation(
       ast,
       document,
@@ -118,6 +148,7 @@ export function msg(
         addSemicolonInTheEnd: extensionProperties.addSemicolonInTheEnd,
         tabSize: tabSize,
       },
+      selectionColumn,
     );
     applyTransformedCode(document, transformedCode);
     return;
@@ -128,6 +159,61 @@ export function msg(
     document,
     textEditor,
     lineOfLogMsg,
+    debuggingMsg,
+    extensionProperties.insertEmptyLineBeforeLogMessage,
+    extensionProperties.insertEmptyLineAfterLogMessage,
+  );
+}
+
+/** Inserts the log of a class field, or says why there is none. */
+function insertClassFieldLog(
+  fieldLog: ClassFieldLog,
+  ast: AcornNode,
+  textEditor: TextEditorEdit,
+  document: TextDocument,
+  lineOfSelectedVar: number,
+  extensionProperties: ExtensionProperties,
+  logFunction: string,
+): void {
+  if ('reason' in fieldLog) {
+    window.showInformationMessage(
+      `Turbo: no log was inserted, ${fieldLog.reason}`,
+    );
+    return;
+  }
+
+  const { expression, place } = fieldLog;
+  const debuggingMsg = constructDebuggingMsg(
+    extensionProperties,
+    constructDebuggingMsgContent(
+      ast,
+      document,
+      expression,
+      lineOfSelectedVar,
+      place.line,
+      omit(extensionProperties, [
+        'wrapLogMessage',
+        'insertEmptyLineAfterLogMessage',
+      ]),
+      logFunction,
+    ),
+    place.indent,
+    logFunction,
+  );
+  if (place.kind === 'rewrite') {
+    const code = document.getText();
+    applyTransformedCode(
+      document,
+      code.slice(0, place.start) +
+        place.textWith(debuggingMsg) +
+        code.slice(place.end),
+    );
+    return;
+  }
+  insertDebugMessage(
+    document,
+    textEditor,
+    place.line,
     debuggingMsg,
     extensionProperties.insertEmptyLineBeforeLogMessage,
     extensionProperties.insertEmptyLineAfterLogMessage,

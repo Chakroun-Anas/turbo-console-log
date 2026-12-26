@@ -11,9 +11,16 @@ export function needTransformation(
   document: TextDocument,
   line: number,
   selectedVar: string,
+  selectionColumn?: number,
 ): boolean {
   if (!ast) return false;
   return (
-    findTransformationTarget(ast, document, line, selectedVar) !== undefined
+    findTransformationTarget(
+      ast,
+      document,
+      line,
+      selectedVar,
+      selectionColumn,
+    ) !== undefined
   );
 }

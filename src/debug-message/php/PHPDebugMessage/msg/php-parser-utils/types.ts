@@ -282,7 +282,7 @@ export interface Echo extends PHPNode {
 
 export interface Print extends PHPNode {
   kind: 'print';
-  arguments: PHPNode[];
+  expression: PHPNode;
 }
 
 export interface ExpressionStatement extends PHPNode {

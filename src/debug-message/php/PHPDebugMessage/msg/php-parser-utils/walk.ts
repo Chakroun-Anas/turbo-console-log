@@ -189,9 +189,7 @@ export function walk(
       break;
 
     case 'print':
-      (node as import('./types').Print).arguments.forEach((arg) =>
-        walk(arg, visitor, node),
-      );
+      walk((node as import('./types').Print).expression, visitor, node);
       break;
 
     case 'expressionstatement':

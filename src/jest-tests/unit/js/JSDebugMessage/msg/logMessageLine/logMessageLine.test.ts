@@ -167,13 +167,17 @@ describe('logMessageLine', () => {
       );
 
       // All helpers now use AST as the first parameter
-      // The property access one also needs the column of the selection
+      // The property ones also need the column of the selection
       expect(helper).toHaveBeenCalledWith(
         ast,
         mockDocument,
         selectionLine,
         selectedVar,
-        ...(helper === rawPropertyAccessLine ? [6] : []),
+        ...([rawPropertyAccessLine, propertyMethodCallLine].includes(
+          helper as typeof rawPropertyAccessLine,
+        )
+          ? [6]
+          : []),
       );
       expect(helper).toHaveBeenCalledTimes(1);
       expect(result).toBe(expectedLine);
