@@ -63,4 +63,21 @@ describe('PHP insertion: the file the user gets', () => {
       expect(() => parseCode(result, getPhpParser())).not.toThrow();
     },
   );
+
+  // A wrapped log has a line above its label
+  const withOneLog = cases.filter(({ settings }) => !settings?.wrapLogMessage);
+  it.each(withOneLog.map((testCase) => [testCase.name, testCase] as const))(
+    'the label has the line of the log: %s',
+    (_name, testCase) => {
+      const settings = { ...testCase.settings, includeLineNum: true };
+      const lines = fileAfterInsertion({ ...testCase, settings }).split('\n');
+      const before = testCase.code.split('\n');
+      const labels = lines
+        .map((text, index) => ({ text, line: index + 1 }))
+        .filter(({ text }) => /🚀 ~ .*?:\d+ ~/.test(text))
+        .filter(({ text }) => !before.includes(text));
+      expect(labels).toHaveLength(1);
+      expect(labels[0].text).toContain(`:${labels[0].line} ~`);
+    },
+  );
 });

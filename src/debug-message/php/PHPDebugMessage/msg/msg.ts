@@ -1,6 +1,6 @@
 import type { TextEditorEdit, TextDocument } from 'vscode';
 import { ExtensionProperties } from '@/entities';
-import { parseCode } from './php-parser-utils';
+import { isInHtml, parseCode } from './php-parser-utils';
 import { logMessage } from './logMessage';
 import { type PHPLogMessage } from './logMessage/phpLogMessageTypes';
 import { line as logMessageLine } from './logMessageLine';
@@ -13,6 +13,7 @@ import { findSelection, fullExpression } from './selection';
 import {
   needTransformation,
   performTransformation,
+  transformedLogLine,
   applyTransformedCode,
 } from './transformer';
 
@@ -91,9 +92,19 @@ export function msg(
     logMsg,
   );
   const placed = findSelection(ast, code, lineOfSelectedVar, selectedVar);
-  const lineOfLogMsg = placed
+  // Arrow functions, empty functions, code written on one line...
+  const isTransformed = needTransformation(
+    ast,
+    document,
+    lineOfSelectedVar,
+    selectedVar,
+  );
+  const lineAroundSelection = placed
     ? lineAroundStatement(placed, lineForType)
     : lineForType;
+  const lineOfLogMsg = isTransformed
+    ? transformedLogLine(ast, document, lineOfSelectedVar, selectedVar)
+    : lineAroundSelection;
 
   // 4. Calculate indentation
   const spacesBeforeMsg = logMsgIndent(
@@ -110,7 +121,12 @@ export function msg(
     selectedVar,
     lineOfSelectedVar,
     lineOfLogMsg,
-    extensionProperties,
+    {
+      ...extensionProperties,
+      // The code that gets opened has no empty line around its log
+      insertEmptyLineBeforeLogMessage:
+        !isTransformed && extensionProperties.insertEmptyLineBeforeLogMessage,
+    },
     logFunction,
   );
 
@@ -122,8 +138,7 @@ export function msg(
     logFunction,
   );
 
-  // Check if transformation is needed (arrow functions, empty functions/methods)
-  if (needTransformation(ast, document, lineOfSelectedVar, selectedVar)) {
+  if (isTransformed) {
     const transformedCode = performTransformation(
       ast,
       document,
@@ -139,11 +154,14 @@ export function msg(
   }
 
   // 7. Insert the debug message into the document
+  const lineStart = code.split('\n').slice(0, lineOfLogMsg).join('\n').length;
   insertDebugMessage(
     document,
     textEditor,
     lineOfLogMsg,
-    debuggingMsg,
+    isInHtml(code, lineStart + 1)
+      ? `${spacesBeforeMsg}<?php ${debuggingMsg.trim()} ?>`
+      : debuggingMsg,
     extensionProperties.insertEmptyLineBeforeLogMessage,
     extensionProperties.insertEmptyLineAfterLogMessage,
     vscodeModule!,

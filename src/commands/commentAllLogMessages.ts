@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { Command, Message } from '../entities';
 import { trackLogManagementCommands } from '../helpers';
+import { commentLine } from '@/helpers/logComments';
 import { resolveDebugRuntime } from '@/helpers/resolveDebugRuntime';
 
 export function commentAllLogMessagesCommand(): Command {
@@ -42,7 +43,7 @@ export function commentAllLogMessagesCommand(): Command {
                 editBuilder.delete(line);
                 editBuilder.insert(
                   new vscode.Position(line.start.line, 0),
-                  `${spaces}${runtime.commentPrefix} ${document.getText(line).trim()}\n`,
+                  `${spaces}${commentLine(document.getText(line), runtime.commentPrefix)}\n`,
                 );
               });
             },

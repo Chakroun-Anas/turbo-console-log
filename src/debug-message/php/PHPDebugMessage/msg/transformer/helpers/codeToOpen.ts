@@ -1,11 +1,16 @@
-import type { ArrowFunc, Block, PHPNode } from '../../php-parser-utils';
+import type {
+  ArrowFunc,
+  Block,
+  PHPNode,
+  ShortHook,
+} from '../../php-parser-utils';
 import { blockToOpen, findSelection } from '../../selection';
 import { functionToOpen, type EmptyFunction } from './functionToOpen';
 
 /** The code to rewrite so that it can hold a log. */
 export type CodeToOpen =
-  | { opened: ArrowFunc | EmptyFunction }
-  | { opened: Block; statementsBefore: number };
+  | { opened: ArrowFunc | EmptyFunction | ShortHook }
+  | { opened: Block; bareIn?: PHPNode; statementsBefore: number };
 
 /**
  * What to rewrite to log the selection where it has its value: a function
@@ -28,7 +33,9 @@ export function codeToOpen(
   const opened = functionToOpen(selection);
   if (opened) return { opened };
   const toOpen = blockToOpen(selection);
+  if (!toOpen) return null;
+  const { block, bareIn, statementsBefore } = toOpen;
   // `if (…): … endif;` has no braces to open
-  if (!toOpen || source[toOpen.block.loc!.start.offset] !== '{') return null;
-  return { opened: toOpen.block, statementsBefore: toOpen.statementsBefore };
+  if (!bareIn && source[block.loc!.start.offset] !== '{') return null;
+  return { opened: block, bareIn, statementsBefore };
 }

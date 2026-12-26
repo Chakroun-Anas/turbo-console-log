@@ -130,11 +130,22 @@ export function statementLines(
   statement: AcornNode,
 ): StatementLines {
   const outer = outsideBracelessBodies(ast, statement);
-  const before = statementAnchorStart(ast, statement, document.getText());
+  const code = document.getText();
+  const before = statementAnchorStart(ast, statement, code);
   return {
     before: before === undefined ? undefined : document.positionAt(before).line,
-    after: document.positionAt(outer.end).line + 1,
+    after: document.positionAt(statementEnd(outer, code)).line + 1,
   };
+}
+
+/**
+ * The end of a statement, without the `;` that a file without semicolons writes
+ * in front of the next one (`;[a, b] = [b, a]`).
+ */
+export function statementEnd(statement: AcornNode, code: string): number {
+  const text = code.slice(statement.start, statement.end);
+  const semicolon = text.match(/\s*\n\s*;$/);
+  return statement.end - (semicolon?.[0].length ?? 0);
 }
 
 /**
@@ -345,7 +356,11 @@ function isLineFreeBefore(
   for (const sibling of siblings) {
     if (sibling.start >= start) break;
     if (sibling.end <= lineStart) continue;
-    if (sibling.start < lineStart) return false; // Ends on the anchor line
+    if (sibling.start < lineStart) {
+      if (statementEnd(sibling, code) > lineStart) return false; // Ends on the anchor line
+      cursor = sibling.end;
+      continue;
+    }
     if (!isBlank(code.slice(cursor, sibling.start))) return false;
     cursor = sibling.end;
   }

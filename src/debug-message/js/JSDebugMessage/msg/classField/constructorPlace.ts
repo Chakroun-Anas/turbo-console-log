@@ -1,5 +1,5 @@
 import { Position, TextDocument } from 'vscode';
-import { indentUnit, leadingWhitespace } from '@/utilities/indentation';
+import { indentUnit } from '@/utilities/indentation';
 import {
   isAssignmentExpression,
   isBlockStatement,
@@ -12,7 +12,8 @@ import {
   type AcornNode,
   type BlockStatement,
 } from '../acorn-utils';
-import type { ClassNode, FieldSelection, LogPlace } from './types';
+import { indentAt, type LogPlace } from '../logPlace';
+import type { ClassNode, FieldSelection } from './types';
 
 /** The body of the constructor, not of its TypeScript overloads. */
 export function constructorBody(
@@ -67,69 +68,6 @@ export function fieldAssignment(
           nameOf(node.left.property) === nameOf(field.key),
       ),
     );
-}
-
-const indentAt = (document: TextDocument, offset: number): string =>
-  leadingWhitespace(document.lineAt(document.positionAt(offset).line).text);
-
-/**
- * The place at the top of the constructor or after `previous`, one of its
- * statements. A body written on one line is opened, a statement a line.
- */
-export function placeInConstructor(
-  document: TextDocument,
-  body: BlockStatement,
-  previous: AcornNode | undefined,
-  tabSize: number,
-): LogPlace {
-  const lineOf = (offset: number): number => document.positionAt(offset).line;
-  const outerIndent = indentAt(document, body.start);
-  const indent = outerIndent + indentUnit(document, outerIndent, tabSize);
-  const index = previous ? body.body.indexOf(previous) + 1 : 0;
-  const previousEnd = previous?.end ?? body.start + 1;
-  const next = body.body[index] as AcornNode | undefined;
-  const nextStart = next?.start ?? body.end - 1;
-
-  if (lineOf(previousEnd) < lineOf(nextStart)) {
-    return {
-      kind: 'line',
-      line: lineOf(previousEnd) + 1,
-      indent: next ? indentAt(document, next.start) : indent,
-    };
-  }
-
-  const sourceCode = document.getText();
-  if (lineOf(body.start) < lineOf(body.end)) {
-    const nextIndent = next ? indent : outerIndent;
-    return {
-      kind: 'rewrite',
-      line: lineOf(previousEnd) + 1,
-      indent,
-      start: previousEnd,
-      end: nextStart,
-      textWith: (log) => `\n${log}\n${nextIndent}`,
-    };
-  }
-
-  // Each statement with the comment in front of it
-  let end = body.start + 1;
-  const lines = body.body.map((statement) => {
-    const text = sourceCode.slice(end, statement.end).trim();
-    end = statement.end;
-    return indent + text;
-  });
-  const comment = sourceCode.slice(end, body.end - 1).trim();
-  if (comment) lines.push(indent + comment);
-  return {
-    kind: 'rewrite',
-    line: lineOf(body.start) + 1 + index,
-    indent,
-    start: body.start,
-    end: body.end,
-    textWith: (log) =>
-      ['{', ...lines.slice(0, index), log, ...lines.slice(index)].join('\n') +
-      `\n${outerIndent}}`,
-  };
 }
 
 /** The place in a constructor created after the last field of the class. */

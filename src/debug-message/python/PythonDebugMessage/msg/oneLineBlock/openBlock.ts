@@ -28,6 +28,20 @@ function indentUnit(program: PythonProgram, tabSize: number): string {
   return unitIn(program.tree.topNode) ?? ' '.repeat(tabSize);
 }
 
+/** The line of the log in the code `openBlock` writes (0-based). */
+export function openedLogLine(
+  program: PythonProgram,
+  source: string,
+  { body, statements, statementsBefore }: BlockToOpen,
+): number {
+  return statements
+    .slice(0, statementsBefore)
+    .reduce(
+      (line, { from, to }) => line + source.slice(from, to).split('\n').length,
+      offsetToLine(program, body.from) + 1,
+    );
+}
+
 /** Gives a line to each statement of a block, and to the log. */
 export function openBlock(
   textEditor: TextEditorEdit,

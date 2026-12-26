@@ -1,2 +1,2 @@
 export { classFieldLog } from './classFieldLog';
-export type { ClassFieldLog, LogPlace } from './types';
+export type { ClassFieldLog } from './types';

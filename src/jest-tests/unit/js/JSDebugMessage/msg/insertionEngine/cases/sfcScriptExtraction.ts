@@ -26,7 +26,6 @@ export const sfcScriptExtractionCases: InsertionEngineCase[] = [
     selectionLine: 4,
     variableName: 'slug',
     expectedLine: 5,
-    knownBroken: true,
   },
   {
     name: 'Vue script setup whose generic attribute contains > is parsed',

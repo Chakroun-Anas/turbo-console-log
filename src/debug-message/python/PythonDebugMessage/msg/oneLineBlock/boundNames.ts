@@ -8,12 +8,12 @@ export function childrenOf(node: SyntaxNode): SyntaxNode[] {
   return children;
 }
 
-function descendants(node: SyntaxNode): SyntaxNode[] {
+export function descendants(node: SyntaxNode): SyntaxNode[] {
   return [node, ...childrenOf(node).flatMap(descendants)];
 }
 
 /** The variables and properties in `node`: `x` and `self.y` in `x, self.y`. */
-function namesIn(node: SyntaxNode): SyntaxNode[] {
+export function namesIn(node: SyntaxNode): SyntaxNode[] {
   return descendants(node).filter(({ type }) =>
     ['VariableName', 'MemberExpression'].includes(type.name),
   );
@@ -42,6 +42,14 @@ export function writtenNames(statement: SyntaxNode): SyntaxNode[] {
   });
 }
 
+/** The names of the parameters in a list, without what the defaults read. */
+export function parameterNames(list: SyntaxNode[]): SyntaxNode[] {
+  return list.filter(
+    ({ type }, index) =>
+      type.name === 'VariableName' && list[index - 1]?.type.name !== 'AssignOp',
+  );
+}
+
 /** The children written between the previous block of the statement and `body`. */
 function headerOf(body: SyntaxNode): SyntaxNode[] {
   const header: SyntaxNode[] = [];
@@ -64,12 +72,7 @@ export function boundNames(body: SyntaxNode): SyntaxNode[] {
     case 'FunctionDefinition':
       return header
         .filter((node) => typeOf(node) === 'ParamList')
-        .flatMap(childrenOf)
-        .filter(
-          (node, index, parts) =>
-            typeOf(node) === 'VariableName' &&
-            typeOf(parts[index - 1]) !== 'AssignOp',
-        );
+        .flatMap((list) => parameterNames(childrenOf(list)));
     case 'ForStatement':
       return header
         .slice(0, header.findIndex((node) => typeOf(node) === 'in') + 1)

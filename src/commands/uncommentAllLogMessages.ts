@@ -2,11 +2,8 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { Command, Message } from '../entities';
 import { trackLogManagementCommands } from '../helpers';
+import { uncommentLine } from '@/helpers/logComments';
 import { resolveDebugRuntime } from '@/helpers/resolveDebugRuntime';
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 export function uncommentAllLogMessagesCommand(): Command {
   return {
@@ -44,15 +41,10 @@ export function uncommentAllLogMessagesCommand(): Command {
               }
               lines.forEach((line: vscode.Range) => {
                 editBuilder.delete(line);
-                const uncommentedLine = document
-                  .getText(line)
-                  .replace(
-                    new RegExp(
-                      `^\\s*${escapeRegex(runtime.commentPrefix)}\\s?`,
-                    ),
-                    '',
-                  )
-                  .trim();
+                const uncommentedLine = uncommentLine(
+                  document.getText(line),
+                  runtime.commentPrefix,
+                );
                 editBuilder.insert(
                   new vscode.Position(line.start.line, 0),
                   `${spaces}${uncommentedLine}\n`,

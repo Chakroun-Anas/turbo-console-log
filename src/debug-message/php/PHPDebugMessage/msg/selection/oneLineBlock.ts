@@ -6,6 +6,8 @@ import { statementAround } from './statement';
 /** A block that has to be opened to hold a log. */
 export interface BlockToOpen {
   block: Block;
+  /** The loop or the `if` that runs this block, when it has no braces. */
+  bareIn?: PHPNode;
   /** The statements of the block that go before the log. */
   statementsBefore: number;
 }
@@ -162,9 +164,51 @@ function bodyToOpen({ node, ancestors }: PlacedNode): BlockToOpen | undefined {
   return undefined;
 }
 
-/** The block written on one line that has to be opened to log the selection. */
+const BARE_BODY_OWNERS = new Set(['foreach', 'for', 'while', 'if']);
+
+/** The statement that a loop or an `if` runs, when it is written without braces. */
+function bareBodyOf(owner: PHPNode): PHPNode | undefined {
+  const { body, shortForm } = owner as { body?: PHPNode; shortForm?: boolean };
+  return BARE_BODY_OWNERS.has(owner.kind) &&
+    !shortForm &&
+    body?.kind !== 'block'
+    ? body
+    : undefined;
+}
+
+/**
+ * The body without braces of the loop, or the `if`, whose header gives its
+ * value to the selection: outside of this body, the value is another one.
+ */
+function bareBodyToOpen(selection: PlacedNode): BlockToOpen | undefined {
+  const { node, ancestors } = selection;
+  const path = [...ancestors, node];
+  const names = variableNames(node);
+  for (let i = path.length - 1; i > 0; i--) {
+    const owner = path[i - 1];
+    if (listedIn(owner).includes(path[i])) return undefined;
+
+    const body = bareBodyOf(owner);
+    if (!body?.loc || !boundNames(owner).some((name) => names.includes(name))) {
+      continue;
+    }
+    const isAfter =
+      path[i] === body && sideOfStatement(selection, body) === 'after';
+    return {
+      block: { kind: 'block', children: [body], loc: body.loc },
+      bareIn: owner,
+      statementsBefore: isAfter ? 1 : 0,
+    };
+  }
+  return undefined;
+}
+
+/**
+ * The block that has to be opened to log the selection: one written on one
+ * line, or without braces.
+ */
 export function blockToOpen(selection: PlacedNode): BlockToOpen | undefined {
-  const underHeader = bodyToOpen(selection);
+  const underHeader = bodyToOpen(selection) ?? bareBodyToOpen(selection);
   if (underHeader) return underHeader;
 
   const statement = statementAround(selection);

@@ -4,6 +4,7 @@ import {
   type AcornNode,
   type ObjectLiteralKey,
   type Property,
+  findEnumMember,
   findObjectLiteralKey,
   findPropertyAccessByName,
   isIdentifier,
@@ -60,7 +61,15 @@ export function rawPropertyAccessChecker(
     return checked(objectKeyPath(objectKey, sourceCode));
   }
 
-  // 2) Property access: e.g., `person.family.mother` or `person['age']`
+  // 2) A member of an enum: `List = 'list'`
+  const member = findEnumMember(ast, startOffset, endOffset);
+  if (member) {
+    return checked(
+      `${member.enumName}${accessTo(member.id, false, sourceCode)}`,
+    );
+  }
+
+  // 3) Property access: e.g., `person.family.mother` or `person['age']`
   const path = propertyAccessPath(
     ast,
     document,
@@ -132,27 +141,34 @@ function checked(deepObjectPath: string): RawPropertyAccessCheck {
  *   would be an undeclared identifier and throw a ReferenceError at runtime.
  */
 function objectKeyPath(key: ObjectLiteralKey, sourceCode: string): string {
-  const keyNames = key.keyPath.map((property) => keyName(property, sourceCode));
+  const path = key.keyPath
+    .map((property) => accessTo(property.key, property.computed, sourceCode))
+    .join('');
   switch (key.root.kind) {
     case 'declaration':
-      return [key.root.name, ...keyNames].join('.');
+      return key.root.name + path;
     case 'assignment':
-      return [getNodeText(key.root.target, sourceCode), ...keyNames].join('.');
+      return getNodeText(key.root.target, sourceCode) + path;
     case 'none':
       return (
         loggableValue(key.property, sourceCode) ??
-        JSON.stringify(keyNames[keyNames.length - 1])
+        JSON.stringify(getNodeText(key.property.key, sourceCode))
       );
   }
 }
 
-function keyName(property: Property, sourceCode: string): string {
-  const { key } = property;
-  if (isIdentifier(key)) return key.name;
-  if (key.type === 'Literal') {
-    return String((key as { value?: string | number }).value);
-  }
-  return getNodeText(key, sourceCode);
+/** What reads the property `key` of an object: `.name`, `['in-progress']`, `[404]`. */
+function accessTo(
+  key: AcornNode,
+  isComputed: boolean,
+  sourceCode: string,
+): string {
+  if (isComputed) return `[${getNodeText(key, sourceCode)}]`;
+  if (isIdentifier(key)) return `.${key.name}`;
+  const { value } = key as { value?: unknown };
+  return typeof value === 'string' && /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(value)
+    ? `.${value}`
+    : `[${getNodeText(key, sourceCode)}]`;
 }
 
 /**

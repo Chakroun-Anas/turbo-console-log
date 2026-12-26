@@ -1,3 +1,4 @@
+import { window } from 'vscode';
 import type { Position, Range, TextEditorEdit } from 'vscode';
 import { msg } from '@/debug-message/python/PythonDebugMessage/msg/msg';
 import { makeTextDocument } from '@/jest-tests/mocks/helpers';
@@ -48,4 +49,37 @@ describe('Python insertion: the file the user gets', () => {
       expect(fileAfterInsertion(testCase)).toBe(expectedFile(testCase));
     },
   );
+
+  // A wrapped log has a line above its label
+  const withOneLog = cases.filter(({ settings }) => !settings?.wrapLogMessage);
+  it.each(withOneLog.map((testCase) => [testCase.name, testCase] as const))(
+    'the label has the line of the log: %s',
+    (_name, testCase) => {
+      const settings = { ...testCase.settings, includeLineNum: true };
+      const labels = fileAfterInsertion({ ...testCase, settings })
+        .split('\n')
+        .map((text, index) => ({ text, line: index + 1 }))
+        .filter(({ text }) => /🚀 ~ .*?:\d+ ~/.test(text));
+      expect(labels).toHaveLength(1);
+      expect(labels[0].text).toContain(`:${labels[0].line} ~`);
+    },
+  );
+
+  it.each([
+    ['user', `names = [user['name'] for user in users]`, 'comprehension'],
+    ['user', `print(user.name for user in users)`, 'comprehension'],
+    ['name', `names = [user.name for user in users]`, 'comprehension'],
+    ['value', `m = {k: v for k, (v, value) in rows.items()}`, 'comprehension'],
+    ['rates[user.id]', `r = [rates[user.id] for user in us]`, 'comprehension'],
+    ['name', `rows = sorted(rows, key=lambda name: name.lower())`, 'lambda'],
+    ['x', `total = lambda x, y=1: x * y`, 'lambda'],
+  ])('says why %s is not logged in %s', (selectedVar, code, expression) => {
+    const showMessage = jest.mocked(window.showInformationMessage).mockClear();
+    const file = `${code}\nprint('done')`;
+    const testCase = { name: '', code: file, line: 1, selectedVar };
+    expect(fileAfterInsertion({ ...testCase, expected: file })).toBe(file);
+    expect(showMessage).toHaveBeenCalledWith(
+      expect.stringContaining(`only has a value inside the ${expression}`),
+    );
+  });
 });

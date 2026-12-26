@@ -110,6 +110,7 @@ export {
   ifConsequentBlock,
   ifBodyFirstLine,
   statementAnchorStart,
+  statementEnd,
   statementHeads,
   statementLines,
   type EnclosingStatement,
@@ -120,6 +121,7 @@ export {
   type ObjectLiteralKey,
   type ObjectLiteralRoot,
 } from './objectLiteralKey';
+export { findEnumMember } from './enumMember';
 export { findPropertyAccessByName } from './propertyOnLine';
 export { selectionStart } from './selectionStart';
 export { nodesAround } from './nodesAround';

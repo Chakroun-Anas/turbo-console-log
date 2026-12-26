@@ -42,7 +42,7 @@ function fileAfterInsertion(testCase: InsertedFileCase): string {
     testCase.selectedVar,
     testCase.line - 1,
     2,
-    extensionPropertiesMock,
+    { ...extensionPropertiesMock, ...testCase.settings },
     'log',
     testCase.selectionColumn,
   );

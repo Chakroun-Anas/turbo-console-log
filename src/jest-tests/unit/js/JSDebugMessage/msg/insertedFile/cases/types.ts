@@ -1,3 +1,5 @@
+import type { ExtensionProperties } from '@/entities';
+
 /**
  * A log inserted by the JS `msg` function, from the selection to the file the
  * user gets.
@@ -16,6 +18,8 @@ export interface InsertedFileCase {
   expected: string;
   /** Nothing can be logged, and a message tells the user why. */
   saysWhy?: boolean;
+  /** The settings of the user that differ from the default ones. */
+  settings?: Partial<ExtensionProperties>;
 }
 
 /** The file with `log`, indentation included, as its 1-based line `logLine`. */
@@ -38,5 +42,27 @@ export function selectionIn(marked: string): Selection {
     line: before.split('\n').length,
     selectedVar: marked.slice(before.length + 1, marked.indexOf('»')),
     selectionColumn: before.length - (before.lastIndexOf('\n') + 1),
+  };
+}
+
+/**
+ * A case where one line is added to the file. `file` is the file the user
+ * gets, with the selection in `«»` and `>>` in front of the line of the log.
+ */
+export function insertedLog(
+  name: string,
+  fileExtension: string,
+  file: string,
+): InsertedFileCase {
+  const lines = file.split('\n');
+  const isLog = (line: string): boolean => line.startsWith('>>');
+  return {
+    name,
+    fileExtension,
+    ...selectionIn(lines.filter((line) => !isLog(line)).join('\n')),
+    expected: lines
+      .map((line) => (isLog(line) ? line.slice(2) : line))
+      .join('\n')
+      .replace(/[«»]/g, ''),
   };
 }

@@ -9,9 +9,9 @@ import {
   constructorBody,
   fieldAssignment,
   parentCall,
-  placeInConstructor,
   placeInNewConstructor,
 } from './constructorPlace';
+import { placeInBlock } from '../logPlace';
 import { fieldSelection } from './fieldSelection';
 import { loggedExpression } from './loggedExpression';
 import type { ClassFieldLog, FieldSelection } from './types';
@@ -142,7 +142,7 @@ function logInConstructor(
   return {
     expression,
     place: body
-      ? placeInConstructor(document, body, assignment ?? call, tabSize)
+      ? placeInBlock(document, body, assignment ?? call, tabSize)
       : placeInNewConstructor(document, selection, tabSize),
   };
 }

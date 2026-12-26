@@ -18,7 +18,7 @@ export interface BlockToOpen {
 /** Where a log goes: next to the statement that holds the block, or in it. */
 type Place = { line: number } | { toOpen: BlockToOpen };
 
-interface Selection {
+export interface Selection {
   /** What is selected in the editor. */
   text: string;
   /** What is logged: `user.name` for a double-click on `name`. */
@@ -47,7 +47,7 @@ function statementsOf(node: SyntaxNode): SyntaxNode[] {
   });
 }
 
-function selectedNode(
+export function selectedNode(
   program: PythonProgram,
   { text, line, column }: Selection,
 ): SyntaxNode | null {

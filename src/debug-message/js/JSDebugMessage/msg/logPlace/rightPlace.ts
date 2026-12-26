@@ -1,0 +1,211 @@
+import {
+  isArrowFunctionExpression,
+  isBlockStatement,
+  isInStatementHead,
+  outsideBracelessBodies,
+  statementLines,
+  type AcornNode,
+  type ArrowFunctionExpression,
+  type BlockStatement,
+} from '../acorn-utils';
+import { bodyOfOverload } from './overload';
+import { placeInArrow } from './placeInArrow';
+import { indentAt, lastDirective, placeInBlock } from './placeInBlock';
+import { placeInBraces } from './placeInBraces';
+import { alwaysLeaves, isRightLine } from './rightLine';
+import { resolve } from './scope';
+import {
+  bodyUnder,
+  headWithValue,
+  isBodyWithoutBraces,
+  ownerOfParameter,
+  statementsOf,
+} from './surroundings';
+import { offsetOfLine } from './text';
+import type { LoggedSelection, LogPlace } from './types';
+import { writeOf } from './writes';
+
+type Side = 'before' | 'after';
+
+/** The statement of the selection, in the block or under the head that holds it. */
+type Placed = {
+  statement: AcornNode;
+  parent: AcornNode;
+  /** The arrow function without a block between the statement and the selection. */
+  arrow?: ArrowFunctionExpression;
+};
+
+function placedStatement({ nodes }: LoggedSelection): Placed | undefined {
+  let arrow: ArrowFunctionExpression | undefined;
+  for (let index = nodes.length - 1; index > 0; index--) {
+    const [parent, node] = [nodes[index - 1], nodes[index]];
+    if (
+      statementsOf(parent)?.includes(node) ||
+      isBodyWithoutBraces(parent, node)
+    ) {
+      return { statement: node, parent, arrow };
+    }
+    if (isArrowFunctionExpression(parent) && parent.body === node) {
+      arrow ??= parent;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The side of the statement where the selection has its value. `only` when the
+ * other one can never be right.
+ */
+function sideOf(
+  selection: LoggedSelection,
+  { statement }: Placed,
+): { side: Side; only: boolean } {
+  const { nodes, names, start, end, document } = selection;
+  if (/^(Return|Throw|Break|Continue)/.test(statement.type)) {
+    return { side: 'before', only: true };
+  }
+  const declares = names.some((name) => {
+    const { id, declaration } = resolve(nodes, name) ?? {};
+    return !!(
+      (declaration && nodes.includes(declaration)) ||
+      (id && nodes.includes(id))
+    );
+  });
+  if (declares || writeOf(nodes, start, end)) {
+    return { side: 'after', only: true };
+  }
+  const lineOf = (offset: number): number => document.positionAt(offset).line;
+  const isMultiLine = lineOf(statement.start) < lineOf(statement.end);
+  const selected = nodes[nodes.length - 1];
+  return {
+    side:
+      isMultiLine || isInStatementHead(statement, selected)
+        ? 'before'
+        : 'after',
+    only: false,
+  };
+}
+
+/** The first line of the code a function, a `catch`, a loop or an `if` runs. */
+function placeOnTop(
+  { document }: LoggedSelection,
+  owner: AcornNode,
+  body: AcornNode,
+  tabSize: number,
+): LogPlace {
+  if (!isBlockStatement(body)) {
+    return placeInBraces(document, owner, body, 'before', tabSize);
+  }
+  return placeInBlock(document, body, lastDirective(body), tabSize);
+}
+
+function placeAtTheEnd(
+  { document }: LoggedSelection,
+  owner: AcornNode,
+  body: AcornNode,
+  tabSize: number,
+): LogPlace {
+  if (isBlockStatement(body)) {
+    // Nothing runs after a `break`
+    const leaving = body.body.findIndex(alwaysLeaves);
+    const reached =
+      leaving === -1 ? [...body.body] : body.body.slice(0, leaving);
+    return placeInBlock(document, body, reached.pop(), tabSize);
+  }
+  return alwaysLeaves(body)
+    ? placeInBraces(document, owner, body, 'before', tabSize)
+    : placeInBraces(document, owner, body, 'after', tabSize);
+}
+
+/** The place in the function that declares the selection as a parameter. */
+function placeForParameter(
+  selection: LoggedSelection,
+  owner: AcornNode,
+  tabSize: number,
+): LogPlace | undefined {
+  const { body } = owner as { body?: AcornNode };
+  if (body && isArrowFunctionExpression(owner) && !isBlockStatement(body)) {
+    return placeInArrow(selection.document, owner, tabSize);
+  }
+  const runs = body ?? bodyOfOverload(selection, owner);
+  return runs && placeOnTop(selection, owner, runs, tabSize);
+}
+
+/** The line next to the statement, around the code that has no room for it. */
+function lineBeside(
+  { ast, document, code }: LoggedSelection,
+  statement: AcornNode,
+  side: Side,
+): LogPlace | undefined {
+  const line = statementLines(ast, document, statement)[side];
+  if (line === undefined) return undefined;
+  const { start } = outsideBracelessBodies(ast, statement);
+  const indent = indentAt(
+    document,
+    side === 'before' && line < document.lineCount
+      ? offsetOfLine(code, line)
+      : start,
+  );
+  return { kind: 'line', line, indent };
+}
+
+/** The place next to the statement in the block, or under the head, that holds it. */
+function placeInside(
+  { document }: LoggedSelection,
+  { statement, parent }: Placed,
+  side: Side,
+  tabSize: number,
+): LogPlace | undefined {
+  if (isBodyWithoutBraces(parent, statement)) {
+    return placeInBraces(document, parent, statement, side, tabSize);
+  }
+  if (!isBlockStatement(parent)) return undefined;
+  const block: BlockStatement = parent;
+  const index = block.body.indexOf(statement);
+  return placeInBlock(
+    document,
+    block,
+    side === 'after' ? statement : block.body[index - 1],
+    tabSize,
+  );
+}
+
+/** Where the log of the selection prints its value. Undefined when nowhere does. */
+export function rightPlace(
+  selection: LoggedSelection,
+  tabSize: number,
+): LogPlace | undefined {
+  const { document, start, end, nodes } = selection;
+  const owner = ownerOfParameter(selection);
+  if (owner) return placeForParameter(selection, owner, tabSize);
+
+  const head = headWithValue(selection);
+  if (head) {
+    return head.type === 'DoWhileStatement'
+      ? placeAtTheEnd(selection, head, bodyUnder(head)!, tabSize)
+      : placeOnTop(selection, head, bodyUnder(head)!, tabSize);
+  }
+
+  const placed = placedStatement(selection);
+  if (!placed) return undefined;
+  const { statement, parent, arrow } = placed;
+  const isElseIf =
+    isBodyWithoutBraces(parent, statement) &&
+    statement.type === 'IfStatement' &&
+    (parent as { alternate?: AcornNode | null }).alternate === statement;
+  if (isElseIf && isInStatementHead(statement, nodes[nodes.length - 1])) {
+    return placeOnTop(selection, statement, bodyUnder(statement)!, tabSize);
+  }
+
+  const { side, only } = sideOf(selection, placed);
+  const sides: Side[] = only
+    ? [side]
+    : [side, side === 'before' ? 'after' : 'before'];
+  for (const wanted of sides) {
+    const place = lineBeside(selection, statement, wanted);
+    if (place && isRightLine(selection, place.line)) return place;
+  }
+  return arrow
+    ? placeInArrow(document, arrow, tabSize, { start, end })
+    : placeInside(selection, placed, side, tabSize);
+}

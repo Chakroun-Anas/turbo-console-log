@@ -1,4 +1,5 @@
 import annotatedVariableCases from './annotatedVariable';
+import headerCases from './header';
 import oneLineBlockCases from './oneLineBlock';
 import propertyNameCases from './propertyName';
 import raiseCases from './raise';
@@ -11,6 +12,7 @@ const cases: PythonInsertionCase[] = [
   ...annotatedVariableCases,
   ...topOfBodyCases,
   ...oneLineBlockCases,
+  ...headerCases,
 ];
 
 export default cases;

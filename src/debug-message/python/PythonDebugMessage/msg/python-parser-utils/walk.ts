@@ -161,26 +161,37 @@ export function suiteWithTopAt(
 }
 
 /**
- * Within `root`, find the suite node whose leading `:` token sits on `line` —
- * i.e. the body of a clause whose header (`with … as x:`, `except … as e:`,
- * `case …:`) is on that line. Pre-order, returns the first match.
+ * Within `root`, find the suite of the clause whose header is on `line`: the
+ * header of `with … as x:`, `except … as e:` or `case …:` starts after the
+ * suite before it and stops at the `:`. Pre-order, returns the first match.
  */
-function findSuiteWithColonOnLine(
+function findSuiteOfHeader(
   program: PythonProgram,
   root: SyntaxNode,
   line: number,
 ): SyntaxNode | null {
-  const first = root.firstChild;
-  if (
-    ['Body', 'MatchBody'].includes(root.type.name) &&
-    first?.type.name === ':' &&
-    offsetToLine(program, first.from) === line
-  ) {
-    return root;
+  const isSuite = ['Body', 'MatchBody'].includes(root.type.name);
+  if (isSuite && root.firstChild?.type.name === ':') {
+    // A `def` or a `class` over several lines reads its values out of its suite
+    const isDefinition = /^(Function|Class)Definition$/.test(
+      root.parent?.type.name ?? '',
+    );
+    let header = root;
+    while (
+      !isDefinition &&
+      header.prevSibling &&
+      !header.prevSibling.type.name.endsWith('Body')
+    ) {
+      header = header.prevSibling;
+    }
+    const isInHeader =
+      offsetToLine(program, header.from) <= line &&
+      line <= offsetToLine(program, root.from);
+    if (isInHeader) return root;
   }
   let child = root.firstChild;
   while (child) {
-    const found = findSuiteWithColonOnLine(program, child, line);
+    const found = findSuiteOfHeader(program, child, line);
     if (found) return found;
     child = child.nextSibling;
   }
@@ -215,7 +226,7 @@ export function wanderingExpressionLine(
     return offsetToLine(program, stmt.from);
   }
 
-  const suite = findSuiteWithColonOnLine(program, stmt, selectionLine);
+  const suite = findSuiteOfHeader(program, stmt, selectionLine);
   if (suite) {
     const top = topOfSuiteLine(program, suite);
     if (top !== null) return top;

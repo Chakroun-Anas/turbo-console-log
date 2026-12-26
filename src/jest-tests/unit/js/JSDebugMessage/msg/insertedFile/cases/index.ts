@@ -1,3 +1,9 @@
+import { brokenByLogCases } from './brokenByLog';
+import { guardedPropertyCases } from './guardedProperty';
+import { logLabelCases } from './logLabel';
+import { rightMomentCases } from './rightMoment';
+import { unchangedCodeCases } from './unchangedCode';
+import { acceptedSyntaxCases } from './acceptedSyntax';
 import { propertyNamedAsResultCases } from './propertyNamedAsResult';
 import { propertyNamedAsParameterCases } from './propertyNamedAsParameter';
 import { parameterNamedAsFunctionCases } from './parameterNamedAsFunction';
@@ -25,6 +31,12 @@ const cases: InsertedFileCase[] = [
   ...parameterNamedAsFunctionCases,
   ...loopVariableCases,
   ...besideShortArrowCases,
+  ...acceptedSyntaxCases,
+  ...brokenByLogCases,
+  ...rightMomentCases,
+  ...guardedPropertyCases,
+  ...unchangedCodeCases,
+  ...logLabelCases,
 ];
 
 export default cases;

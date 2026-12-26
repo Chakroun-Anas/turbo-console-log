@@ -3,12 +3,8 @@ import {
   type AcornNode,
   isIdentifier,
   isClassDeclaration,
-  isFunctionDeclaration,
-  isFunctionExpression,
-  isArrowFunctionExpression,
-  isMethodDefinition,
-  isVariableDeclarator,
 } from '../msg/acorn-utils';
+import { functionName } from './functionName';
 
 /**
  * Finds both the enclosing class and function names in a SINGLE AST traversal.
@@ -61,31 +57,7 @@ export function findEnclosingBlocks(
     }
 
     // Check for function-like nodes
-    let functionCandidateName: string | null = null;
-
-    if (
-      isFunctionDeclaration(node) ||
-      isFunctionExpression(node) ||
-      isArrowFunctionExpression(node)
-    ) {
-      const funcNode = node as unknown as { id?: AcornNode };
-      if (funcNode.id && isIdentifier(funcNode.id)) {
-        functionCandidateName = (funcNode.id as { name: string }).name;
-      } else if (parent && isVariableDeclarator(parent)) {
-        // Arrow function or function expression assigned to a variable
-        const varNode = parent as unknown as { id: AcornNode };
-        if (isIdentifier(varNode.id)) {
-          functionCandidateName = (varNode.id as { name: string }).name;
-        }
-      }
-    } else if (isMethodDefinition(node)) {
-      const methodNode = node as unknown as { key: AcornNode; kind: string };
-      if (methodNode.kind === 'constructor') {
-        functionCandidateName = 'constructor';
-      } else if (isIdentifier(methodNode.key)) {
-        functionCandidateName = (methodNode.key as { name: string }).name;
-      }
-    }
+    const functionCandidateName = functionName(node, parent);
 
     if (
       functionCandidateName &&

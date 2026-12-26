@@ -1,3 +1,4 @@
+import type { LogPlace } from '../logPlace';
 import type { AcornNode, PropertyDefinition } from '../acorn-utils';
 
 export type ClassNode = AcornNode & {
@@ -13,19 +14,6 @@ export type FieldSelection = {
   /** Every node around the selection, outermost first. */
   nodes: AcornNode[];
 };
-
-/** Where the log goes. Lines are zero-based. */
-export type LogPlace =
-  | { kind: 'line'; line: number; indent: string }
-  | {
-      kind: 'rewrite';
-      line: number;
-      indent: string;
-      start: number;
-      end: number;
-      /** The code that replaces `[start, end]`, given the indented log. */
-      textWith: (log: string) => string;
-    };
 
 export type ClassFieldLog =
   | { expression: string; place: LogPlace }

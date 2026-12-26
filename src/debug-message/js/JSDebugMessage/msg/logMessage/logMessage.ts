@@ -1,9 +1,12 @@
 import { TextDocument } from 'vscode';
 import { LogMessageType, LogMessage, LogContextMetadata } from '@/entities';
 import {
+  findEnumMember,
+  findObjectLiteralKey,
   isInCondition,
   isLoopVariable,
   isReadInOwnValue,
+  selectionStart,
   type AcornNode,
 } from '../acorn-utils';
 import {
@@ -118,6 +121,21 @@ export function logMessage(
     return { logMessageType: LogMessageType.PrimitiveAssignment };
   }
 
+  // A key is not a variable, whatever gives it its value: `port: readPort()`
+  if (
+    selectionColumn !== undefined &&
+    isKey(ast, document, selectionLine, selectedVar, selectionColumn)
+  ) {
+    const { isChecked, metadata } =
+      logMsgTypesChecks[LogMessageType.RawPropertyAccess]();
+    if (isChecked) {
+      return {
+        logMessageType: LogMessageType.RawPropertyAccess,
+        metadata: metadata as LogContextMetadata,
+      };
+    }
+  }
+
   // Whatever the type, a property selected alone is not a variable to log. A
   // parameter is one, even next to a property of the same name:
   // `watch(() => route.params.id, (id) => {`
@@ -179,6 +197,21 @@ export function logMessage(
       ? LogMessageType.WanderingExpression
       : LogMessageType.PrimitiveAssignment,
   };
+}
+
+/** Whether the selection is the key of an object, or a member of an enum. */
+function isKey(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn: number,
+): boolean {
+  const start = selectionStart(document, line, selectedVar, selectionColumn);
+  if (start === undefined) return false;
+  const end = start + selectedVar.length;
+  const key = findObjectLiteralKey(ast, start, end, selectedVar);
+  return key ? !key.property.shorthand : !!findEnumMember(ast, start, end);
 }
 
 /** What the checker found, with the path of a property selected alone. */

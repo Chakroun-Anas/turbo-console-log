@@ -11,7 +11,8 @@ import {
   type AcornNode,
   type VariableDeclarator,
 } from '../acorn-utils';
-import type { FieldSelection, LogPlace } from './types';
+import type { LogPlace } from '../logPlace';
+import type { FieldSelection } from './types';
 
 const FUNCTION_TYPES = new Set([
   'FunctionDeclaration',

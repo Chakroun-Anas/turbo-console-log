@@ -1,0 +1,10 @@
+export type { LogPlace, LoggedSelection } from './types';
+export { indentAt, lastDirective, placeInBlock } from './placeInBlock';
+export { placeInArrow } from './placeInArrow';
+export { isInType, loggedSelection } from './loggedSelection';
+export { isRightLine } from './rightLine';
+export { offsetOfLine } from './text';
+export { rightPlace } from './rightPlace';
+export { guardedExpression } from './guardedExpression';
+export { joinsNextCode, lineAboveToolComment } from './besideComment';
+export { reactivePrefix } from './reactiveStatement';

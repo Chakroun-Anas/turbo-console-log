@@ -7,6 +7,7 @@ import { extractHtmlScript } from './html';
 import { extractSvelteScript } from './svelte';
 import { extractAstroScript } from './astro';
 import { flowCast, flowSyntax } from './flow';
+import { typeScriptSyntax } from './typeScriptSyntax';
 import { adjustASTLocations } from './adjustASTLocations';
 
 /**
@@ -101,12 +102,14 @@ export function parseCode(
 
   // The first error is the one to show: the next parsers are for other syntaxes
   let firstError: unknown;
-  for (const createParser of parsersFor(needsJsx, extension)) {
+  for (const { parser, sourceType } of parsersFor(needsJsx, extension)) {
     try {
-      const ast = createParser().parse(codeToParse, {
+      const ast = parser().parse(codeToParse, {
         ecmaVersion: 'latest',
-        sourceType: 'module',
+        sourceType,
         locations: true,
+        // Valid in a CommonJS file and in the frontmatter of an Astro file
+        allowReturnOutsideFunction: true,
       }) as AcornNode;
 
       // Adjust AST locations if we extracted from Vue SFC, HTML, Svelte, or Astro file
@@ -126,25 +129,41 @@ export function parseCode(
 /** Files where Flow types can be: TypeScript has its own files. */
 const FLOW_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs']);
 
+/** A way to read a file. */
+interface FileParser {
+  parser: () => TurboParser;
+  sourceType: 'module' | 'script';
+}
+
 /**
  * The parsers to try, in order. A `.js` file can hold JSX, common in React
- * projects, and Flow types.
+ * projects, and Flow types. A CommonJS file is a script: it can use names that
+ * are reserved in a module, such as `package`.
  */
 function parsersFor(
   needsJsx: boolean,
   extension: string | undefined,
-): Array<() => TurboParser> {
+): FileParser[] {
   const parsers = [() => createParser(needsJsx)];
   if (!needsJsx) parsers.push(() => createParser(true));
+  const scripts = [...parsers];
   if (extension && FLOW_EXTENSIONS.has(extension)) {
     parsers.push(() => createParser(true).extend(flowSyntax));
   }
-  return parsers;
+  return [
+    ...parsers.map((parser) => ({ parser, sourceType: 'module' as const })),
+    ...scripts.map((parser) => ({ parser, sourceType: 'script' as const })),
+  ];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TurboParser = any;
 
 function createParser(jsx: boolean): TurboParser {
-  return acorn.Parser.extend(tsPlugin({ jsx }), ambientModuleScope, flowCast);
+  return acorn.Parser.extend(
+    tsPlugin({ jsx }),
+    ambientModuleScope,
+    typeScriptSyntax,
+    flowCast,
+  );
 }

@@ -12,13 +12,26 @@ import {
   applyTransformedCode,
   needTransformation,
   performTransformation,
+  transformationPlace,
 } from './transformer';
 import { omit } from './helpers/omit';
 import { constructDebuggingMsg } from './constructDebuggingMsg';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent';
 import { insertDebugMessage } from './insertDebugMessage';
-import { classFieldLog, type ClassFieldLog } from './classField';
-import { parseCode, type AcornNode } from './acorn-utils';
+import { classFieldLog } from './classField';
+import {
+  guardedExpression,
+  isInType,
+  isRightLine,
+  joinsNextCode,
+  lineAboveToolComment,
+  loggedSelection,
+  offsetOfLine,
+  reactivePrefix,
+  rightPlace,
+  type LogPlace,
+} from './logPlace';
+import { parseCode } from './acorn-utils';
 
 /**
  * Main function to generate and insert debugging messages into the document.
@@ -62,6 +75,59 @@ export function msg(
     return;
   }
 
+  const needsSemicolon = (place: LogPlace): boolean =>
+    extensionProperties.addSemicolonInTheEnd ||
+    joinsNextCode(codeAfter(place, code));
+  /** The log of `expression` for this place, with its indent. */
+  const logAt = (expression: string, place: LogPlace): string => {
+    const settings: ExtensionProperties = {
+      ...extensionProperties,
+      addSemicolonInTheEnd: needsSemicolon(place),
+      // A rewritten block gets no empty line
+      insertEmptyLineBeforeLogMessage:
+        place.kind === 'line' &&
+        extensionProperties.insertEmptyLineBeforeLogMessage,
+    };
+    return constructDebuggingMsg(
+      settings,
+      constructDebuggingMsgContent(
+        ast,
+        document,
+        expression,
+        lineOfSelectedVar,
+        place.line,
+        omit(settings, ['wrapLogMessage', 'insertEmptyLineAfterLogMessage']),
+        logFunction,
+      ),
+      place.indent,
+      logFunction,
+    );
+  };
+  const insertAt = (expression: string, place: LogPlace): void => {
+    const debuggingMsg = logAt(expression, place);
+    if (place.kind === 'rewrite') {
+      applyTransformedCode(
+        document,
+        code.slice(0, place.start) +
+          place.textWith(debuggingMsg) +
+          code.slice(place.end),
+      );
+      return;
+    }
+    // Insert the debugging message into the document
+    insertDebugMessage(
+      document,
+      textEditor,
+      place.line,
+      debuggingMsg,
+      extensionProperties.insertEmptyLineBeforeLogMessage,
+      extensionProperties.insertEmptyLineAfterLogMessage,
+    );
+  };
+  const sayWhyNoLog = (reason: string): void => {
+    window.showInformationMessage(`Turbo: no log was inserted, ${reason}`);
+  };
+
   const fieldLog = classFieldLog(
     ast,
     document,
@@ -71,15 +137,8 @@ export function msg(
     selectionColumn,
   );
   if (fieldLog) {
-    insertClassFieldLog(
-      fieldLog,
-      ast,
-      textEditor,
-      document,
-      lineOfSelectedVar,
-      extensionProperties,
-      logFunction,
-    );
+    if ('reason' in fieldLog) sayWhyNoLog(fieldLog.reason);
+    else insertAt(fieldLog.expression, fieldLog.place);
     return;
   }
 
@@ -90,43 +149,21 @@ export function msg(
     selectedVar,
     selectionColumn,
   );
-
-  const lineOfLogMsg: number = logMessageLine(
+  const { deepObjectLine, deepObjectPath } = (logMsg.metadata ??
+    {}) as Partial<LogContextMetadata>;
+  const expression = deepObjectPath || selectedVar;
+  const selection = loggedSelection(
     ast,
     document,
     lineOfSelectedVar,
     selectedVar,
-    logMsg,
+    expression,
     selectionColumn,
   );
-  const spacesBeforeMsg: string = logMsgIndent(
-    document,
-    (logMsg.metadata as LogContextMetadata)?.deepObjectLine
-      ? (logMsg.metadata as LogContextMetadata)?.deepObjectLine
-      : lineOfSelectedVar,
-    lineOfLogMsg,
-    { ast, tabSize },
-  );
-  const debuggingMsgContent: string = constructDebuggingMsgContent(
-    ast,
-    document,
-    (logMsg.metadata as LogContextMetadata)?.deepObjectPath
-      ? (logMsg.metadata as LogContextMetadata)?.deepObjectPath
-      : selectedVar,
-    lineOfSelectedVar,
-    lineOfLogMsg,
-    omit(extensionProperties, [
-      'wrapLogMessage',
-      'insertEmptyLineAfterLogMessage',
-    ]),
-    logFunction,
-  );
-  const debuggingMsg: string = constructDebuggingMsg(
-    extensionProperties,
-    debuggingMsgContent,
-    spacesBeforeMsg,
-    logFunction,
-  );
+  const guardedAt = (place: LogPlace): string =>
+    selection
+      ? guardedExpression(selection, expression, rangeOf(place, code))
+      : expression;
 
   // Handle code transformation if needed
   if (
@@ -138,14 +175,22 @@ export function msg(
       selectionColumn,
     )
   ) {
+    const place = transformationPlace(
+      ast,
+      document,
+      lineOfSelectedVar,
+      selectedVar,
+      tabSize,
+      selectionColumn,
+    ) ?? { kind: 'line', line: lineOfSelectedVar, indent: '' };
     const transformedCode = performTransformation(
       ast,
       document,
       lineOfSelectedVar,
       selectedVar,
-      debuggingMsg,
+      logAt(guardedAt(place), place),
       {
-        addSemicolonInTheEnd: extensionProperties.addSemicolonInTheEnd,
+        addSemicolonInTheEnd: needsSemicolon(place),
         tabSize: tabSize,
       },
       selectionColumn,
@@ -154,68 +199,54 @@ export function msg(
     return;
   }
 
-  // Insert the debugging message into the document
-  insertDebugMessage(
+  const lineOfLogMsg: number = logMessageLine(
+    ast,
     document,
-    textEditor,
-    lineOfLogMsg,
-    debuggingMsg,
-    extensionProperties.insertEmptyLineBeforeLogMessage,
-    extensionProperties.insertEmptyLineAfterLogMessage,
+    lineOfSelectedVar,
+    selectedVar,
+    logMsg,
+    selectionColumn,
   );
+  const usualPlace: LogPlace = {
+    kind: 'line',
+    line: lineOfLogMsg,
+    indent: logMsgIndent(
+      document,
+      deepObjectLine || lineOfSelectedVar,
+      lineOfLogMsg,
+      { ast, tabSize },
+    ),
+  };
+  const isRight = !selection || isRightLine(selection, lineOfLogMsg);
+  const otherPlace = isRight ? undefined : rightPlace(selection, tabSize);
+  if (!isRight && !otherPlace && isInType(selection)) {
+    sayWhyNoLog(`${selectedVar} has no value when the code runs.`);
+    return;
+  }
+
+  const place = otherPlace ?? usualPlace;
+  if (place.kind === 'line') {
+    place.line = lineAboveToolComment(code, place.line);
+    if (selection && fileExtension === '.svelte') {
+      place.indent += reactivePrefix(selection, rangeOf(place, code));
+    }
+  }
+  insertAt(guardedAt(place), place);
 }
 
-/** Inserts the log of a class field, or says why there is none. */
-function insertClassFieldLog(
-  fieldLog: ClassFieldLog,
-  ast: AcornNode,
-  textEditor: TextEditorEdit,
-  document: TextDocument,
-  lineOfSelectedVar: number,
-  extensionProperties: ExtensionProperties,
-  logFunction: string,
-): void {
-  if ('reason' in fieldLog) {
-    window.showInformationMessage(
-      `Turbo: no log was inserted, ${fieldLog.reason}`,
-    );
-    return;
-  }
+/** Where the log is, in the code before the insertion. */
+function rangeOf(
+  place: LogPlace,
+  code: string,
+): { start: number; end: number; kind: LogPlace['kind'] } {
+  if (place.kind === 'rewrite') return place;
+  const start = offsetOfLine(code, place.line);
+  return { start, end: start, kind: 'line' };
+}
 
-  const { expression, place } = fieldLog;
-  const debuggingMsg = constructDebuggingMsg(
-    extensionProperties,
-    constructDebuggingMsgContent(
-      ast,
-      document,
-      expression,
-      lineOfSelectedVar,
-      place.line,
-      omit(extensionProperties, [
-        'wrapLogMessage',
-        'insertEmptyLineAfterLogMessage',
-      ]),
-      logFunction,
-    ),
-    place.indent,
-    logFunction,
-  );
-  if (place.kind === 'rewrite') {
-    const code = document.getText();
-    applyTransformedCode(
-      document,
-      code.slice(0, place.start) +
-        place.textWith(debuggingMsg) +
-        code.slice(place.end),
-    );
-    return;
-  }
-  insertDebugMessage(
-    document,
-    textEditor,
-    place.line,
-    debuggingMsg,
-    extensionProperties.insertEmptyLineBeforeLogMessage,
-    extensionProperties.insertEmptyLineAfterLogMessage,
-  );
+/** What is under the log once it is inserted. */
+function codeAfter(place: LogPlace, code: string): string {
+  if (place.kind === 'line') return code.slice(offsetOfLine(code, place.line));
+  const log = '\0';
+  return place.textWith(log).split(log)[1] + code.slice(place.end);
 }

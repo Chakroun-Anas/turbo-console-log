@@ -5,6 +5,7 @@ import type {
   Function as PHPFunction,
   Method,
   PHPNode,
+  ShortHook,
 } from '../../php-parser-utils';
 import type { PlacedNode } from '../../selection';
 
@@ -22,18 +23,23 @@ function isEmptyOnOneLine(node: PHPNode): node is EmptyFunction {
   );
 }
 
+export function isShortHook<T extends PHPNode>(node: T): node is T & ShortHook {
+  return 'shortBody' in node;
+}
+
 /**
  * The function to rewrite so that it can hold a log for the selection: the
- * arrow function where it is written, or the empty function it is a parameter
+ * arrow function or the short hook where it is written, or the empty function it is a parameter
  * of. Null when a log can go on a line of its own.
  */
 export function functionToOpen({
   ancestors,
-}: PlacedNode): ArrowFunc | EmptyFunction | null {
+}: PlacedNode): ArrowFunc | EmptyFunction | ShortHook | null {
   const owner = [...ancestors]
     .reverse()
     .find(({ kind }) => FUNCTION_KINDS.includes(kind));
   if (!owner?.loc) return null;
   if (owner.kind === 'arrowfunc') return owner as ArrowFunc;
+  if (isShortHook(owner)) return owner;
   return isEmptyOnOneLine(owner) ? owner : null;
 }

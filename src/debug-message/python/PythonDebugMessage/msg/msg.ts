@@ -9,7 +9,8 @@ import { fullExpression } from './fullExpression';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent/constructDebuggingMsgContent';
 import { constructDebuggingMsg } from './constructDebuggingMsg/constructDebuggingMsg';
 import { insertDebugMessage } from '@/debug-message/js/JSDebugMessage/msg/insertDebugMessage/insertDebugMessage';
-import { openBlock, placeInOneLineBlock } from './oneLineBlock';
+import { openBlock, openedLogLine, placeInOneLineBlock } from './oneLineBlock';
+import { expressionThatBinds } from './shortLived';
 import {
   isLoggingModuleImported,
   loggingImportInsertLine,
@@ -42,23 +43,43 @@ export function msg(
     selection,
     selectionColumn,
   );
-  const logMsg = logMessage(program, document, lineOfSelectedVar, selectedVar);
-  const place = placeInOneLineBlock(program, document.getText(), {
+  const placeOfSelection = {
     text: selection,
     expression: selectedVar,
     line: lineOfSelectedVar,
     column: selectionColumn,
-  });
+  };
+  const expression = expressionThatBinds(
+    program,
+    document.getText(),
+    placeOfSelection,
+  );
+  if (expression) {
+    window.showInformationMessage(
+      `Turbo: no log was inserted, ${selectedVar} only has a value inside the ${expression}.`,
+    );
+    return;
+  }
+
+  const logMsg = logMessage(program, document, lineOfSelectedVar, selectedVar);
+  const place = placeInOneLineBlock(
+    program,
+    document.getText(),
+    placeOfSelection,
+  );
+  const toOpen = place && 'toOpen' in place ? place.toOpen : null;
   const lineOfLogMsg =
     place && 'line' in place
       ? place.line
-      : logMessageLine(
-          program,
-          document,
-          selectedVar,
-          lineOfSelectedVar,
-          logMsg,
-        );
+      : toOpen
+        ? openedLogLine(program, document.getText(), toOpen)
+        : logMessageLine(
+            program,
+            document,
+            selectedVar,
+            lineOfSelectedVar,
+            logMsg,
+          );
   const spacesBeforeMsg = logMsgIndent(
     program,
     document,
@@ -71,7 +92,12 @@ export function msg(
     selectedVar,
     lineOfSelectedVar,
     lineOfLogMsg,
-    extensionProperties,
+    {
+      ...extensionProperties,
+      // The block that gets opened has no empty line around its log
+      insertEmptyLineBeforeLogMessage:
+        !toOpen && extensionProperties.insertEmptyLineBeforeLogMessage,
+    },
     logFunction,
   );
   const debuggingMsg = constructDebuggingMsg(
@@ -81,15 +107,8 @@ export function msg(
     logFunction,
   );
 
-  if (place && 'toOpen' in place) {
-    openBlock(
-      textEditor,
-      document,
-      program,
-      place.toOpen,
-      debuggingMsg,
-      tabSize,
-    );
+  if (toOpen) {
+    openBlock(textEditor, document, program, toOpen, debuggingMsg, tabSize);
   } else {
     insertDebugMessage(
       document,
