@@ -123,6 +123,8 @@ export {
 export { findPropertyAccessByName } from './propertyOnLine';
 export { selectionStart } from './selectionStart';
 export { nodesAround } from './nodesAround';
+export { isLoopVariable, loopBodyFirstLine } from './loopVariable';
+export { findSelectedName, type SelectedName } from './selectedName';
 export { isInCondition, isReadInOwnValue } from './readInOwnValue';
 export { lineOutsideStatementParts } from './statementParts';
 export { readsBlocklessArrowParameter } from './arrowScope';

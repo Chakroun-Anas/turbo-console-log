@@ -9,6 +9,7 @@ import {
   isProperty,
   isPropertyDefinition,
   findPropertyAccessByName,
+  findSelectedName,
   nodesAround,
   readsBlocklessArrowParameter,
   selectionStart,
@@ -56,6 +57,10 @@ const IGNORED_KEYS = new Set([
  * The function whose body the transformer rewrites to log `selectedVar` on the
  * zero-based `line`, or undefined when a plain line insertion is enough.
  *
+ * When the column of the selection is known, only the functions around it are
+ * considered: the arrow of `useMemo(() => store.id, [store])` is not opened for
+ * the `store` of the list.
+ *
  * Only a function that owns the selection qualifies, so a same-line arrow that
  * merely mentions the name as a member property (`state.auth.user`), an object
  * key (`{ status: v }`) or inside a nested function is left alone:
@@ -86,7 +91,7 @@ export function findTransformationTarget(
   if (arrow) return arrow;
 
   return (
-    ownerOfName(ast, document, line, selectedVar) ??
+    ownerOfName(ast, document, line, selectedVar, selectionColumn) ??
     arrowInClassField(ast, document, line, selectedVar, selectionColumn)
   );
 }
@@ -96,10 +101,22 @@ function ownerOfName(
   document: TextDocument,
   line: number,
   selectedVar: string,
+  selectionColumn?: number,
 ): TransformableFunction | undefined {
   // `item.label`, `item?.label` and `item[0]` all resolve through `item`.
   const name = selectedVar.trim().match(/^[A-Za-z_$][\w$]*/)?.[0];
   if (!name) return undefined;
+
+  const selected = findSelectedName(ast, document, line, name, selectionColumn);
+  if (selected?.kind === 'property') return undefined;
+  const start =
+    selectionColumn === undefined
+      ? undefined
+      : selectionStart(document, line, selectedVar, selectionColumn);
+  const isAroundSelection = (owner: Owner): boolean =>
+    start === undefined ||
+    owner === undefined ||
+    (owner.start <= start && start < owner.end);
 
   const { parameterOwners, referenceOwners, keyOwners } = collectOccurrences(
     ast,
@@ -107,14 +124,18 @@ function ownerOfName(
     (node) => document.positionAt(node.start).line === line,
   );
 
-  const parameterOwner = smallest(parameterOwners);
+  const parameterOwner = smallest(parameterOwners.filter(isAroundSelection));
   if (parameterOwner) {
     return hasExpressionBody(parameterOwner) ||
       hasContentOnBraceLine(parameterOwner, document)
       ? parameterOwner
       : undefined;
   }
-  const owners = referenceOwners.length > 0 ? referenceOwners : keyOwners;
+  const innermost = selected?.around.filter(isFunctionNode).pop();
+  const ownersOnLine = referenceOwners.length > 0 ? referenceOwners : keyOwners;
+  const owners = selected
+    ? [innermost]
+    : ownersOnLine.filter(isAroundSelection);
   return smallest(
     owners.filter(
       (owner): owner is TransformableFunction =>

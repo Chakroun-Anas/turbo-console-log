@@ -24,3 +24,19 @@ export function withLog(code: string, logLine: number, log: string): string {
   lines.splice(logLine - 1, 0, log);
   return lines.join('\n');
 }
+
+type Selection = Pick<
+  InsertedFileCase,
+  'code' | 'line' | 'selectedVar' | 'selectionColumn'
+>;
+
+/** The code and the selection of `marked`, where the selection is in `«»`. */
+export function selectionIn(marked: string): Selection {
+  const before = marked.slice(0, marked.indexOf('«'));
+  return {
+    code: marked.replace(/[«»]/g, ''),
+    line: before.split('\n').length,
+    selectedVar: marked.slice(before.length + 1, marked.indexOf('»')),
+    selectionColumn: before.length - (before.lastIndexOf('\n') + 1),
+  };
+}

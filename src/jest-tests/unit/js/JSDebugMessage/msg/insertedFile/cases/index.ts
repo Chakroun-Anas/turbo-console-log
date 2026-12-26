@@ -1,3 +1,9 @@
+import { propertyNamedAsResultCases } from './propertyNamedAsResult';
+import { propertyNamedAsParameterCases } from './propertyNamedAsParameter';
+import { parameterNamedAsFunctionCases } from './parameterNamedAsFunction';
+import { flowFileCases } from './flowFile';
+import { loopVariableCases } from './loopVariable';
+import { besideShortArrowCases } from './besideShortArrow';
 import { betweenIfAndElseCases } from './betweenIfAndElse';
 import { classFieldCases } from './classField';
 import { objectKeyCases } from './objectKey';
@@ -13,6 +19,12 @@ const cases: InsertedFileCase[] = [
   ...sameNameInCallbackCases,
   ...valueOnThisCases,
   ...classFieldCases,
+  ...flowFileCases,
+  ...propertyNamedAsResultCases,
+  ...propertyNamedAsParameterCases,
+  ...parameterNamedAsFunctionCases,
+  ...loopVariableCases,
+  ...besideShortArrowCases,
 ];
 
 export default cases;

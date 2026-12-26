@@ -17,6 +17,7 @@ import {
   isInStatementHead,
 } from './enclosingStatement';
 import { nodesAround } from './nodesAround';
+import { findSelectedName } from './selectedName';
 import { selectionStart } from './selectionStart';
 
 const PATTERN_TYPES = new Set([
@@ -48,10 +49,34 @@ function isRead(nodes: AcornNode[]): boolean {
   return !(parameterList(parent) ?? []).includes(node);
 }
 
+/** Whether `target` gets a value under `name`: `name = …` or `this.name = …`. */
+function isAssignedAs(target: AcornNode, name: string): boolean {
+  const assigned =
+    isMemberExpression(target) && !target.computed ? target.property : target;
+  return isIdentifier(assigned) && assigned.name === name;
+}
+
 /**
- * Whether the selection reads a variable in the value given to one of the same
- * name: the `user` of the callback in `const user = await load((user) => …)`.
- * It is not the variable of the declaration around it, which has no value yet.
+ * Whether the last of `nodes` is a property that receives the same value as the
+ * variable before it: `path = analyzer.path = new Path()`.
+ */
+function isAssignedTogether(nodes: AcornNode[]): boolean {
+  const [outer, assignment, target] = nodes.slice(-4);
+  return (
+    !!target &&
+    isAssignmentExpression(assignment) &&
+    assignment.left === target &&
+    (isAssignmentExpression(outer) || isVariableDeclarator(outer))
+  );
+}
+
+/**
+ * Whether the selection is in the value given to a variable of the same name,
+ * without being that variable, which has no value yet. In the callback of
+ * `const user = await load((user) => …)`, it can be:
+ * - a variable read there
+ * - a parameter: `const format = (format) => …`
+ * - a property or a key: `item.messages` in `const messages = all.filter(…)`
  */
 export function isReadInOwnValue(
   ast: AcornNode,
@@ -64,7 +89,9 @@ export function isReadInOwnValue(
   if (!ast || start === undefined) return false;
 
   const nodes = nodesAround(ast, start, start + name.length);
-  if (!isRead(nodes)) return false;
+  const selected = findSelectedName(ast, document, line, name, column);
+  const isOwnName = selected !== undefined && selected.kind !== 'variable';
+  if (isOwnName ? isAssignedTogether(nodes) : !isRead(nodes)) return false;
 
   return nodes.some((node, index) => {
     if (isVariableDeclarator(node)) {
@@ -77,9 +104,7 @@ export function isReadInOwnValue(
       nodes[index - 1]?.type === 'ExpressionStatement'
     ) {
       const { left, right } = node as AssignmentExpression;
-      return (
-        right === nodes[index + 1] && isIdentifier(left) && left.name === name
-      );
+      return right === nodes[index + 1] && isAssignedAs(left, name);
     }
     return false;
   });

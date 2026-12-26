@@ -7,7 +7,10 @@ import {
   isRestElement,
   isAssignmentPattern,
   isTSParameterProperty,
+  findSelectedName,
   parameterList,
+  patternBindsName,
+  type SelectedName,
   walk,
 } from '../../acorn-utils';
 
@@ -16,9 +19,21 @@ export function functionParameterChecker(
   document: TextDocument,
   selectionLine: number,
   variableName: string,
+  selectionColumn?: number,
 ) {
   const wanted = variableName.trim();
   if (!wanted) return { isChecked: false };
+
+  const selected = findSelectedName(
+    ast,
+    document,
+    selectionLine,
+    wanted,
+    selectionColumn,
+  );
+  if (selected && isBesideParameter(selected, wanted)) {
+    return { isChecked: false };
+  }
 
   let match = false;
 
@@ -79,6 +94,18 @@ export function functionParameterChecker(
 }
 
 /*──────────────── helper ────────────────*/
+
+/**
+ * Whether the selection only has the name of a parameter of its line: the
+ * property in `(id) => id !== block.id`, or `list` in `list.map((list) => …)`.
+ */
+function isBesideParameter(selected: SelectedName, name: string): boolean {
+  if (selected.kind === 'parameter') return false;
+  if (selected.kind !== 'variable') return true;
+  return !selected.around.some((node) =>
+    parameterList(node)?.some((parameter) => patternBindsName(parameter, name)),
+  );
+}
 
 function paramContainsIdentifier(
   param: AcornNode,

@@ -2,6 +2,7 @@ import { TextDocument } from 'vscode';
 import { LogMessageType, LogMessage, LogContextMetadata } from '@/entities';
 import {
   isInCondition,
+  isLoopVariable,
   isReadInOwnValue,
   type AcornNode,
 } from '../acorn-utils';
@@ -60,7 +61,13 @@ export function logMessage(
     [LogMessageType.ObjectLiteral]: () =>
       objectLiteralChecker(ast, selectionLine, selectedVar),
     [LogMessageType.FunctionParameter]: () =>
-      functionParameterChecker(ast, document, selectionLine, selectedVar),
+      functionParameterChecker(
+        ast,
+        document,
+        selectionLine,
+        selectedVar,
+        selectionColumn,
+      ),
     [LogMessageType.ArrayAssignment]: () =>
       arrayAssignmentChecker(ast, selectionLine, selectedVar),
     [LogMessageType.TemplateString]: () =>
@@ -103,6 +110,13 @@ export function logMessage(
         selectedVar,
       ),
   };
+
+  // It has a value in the loop only, whatever else has its name on the line
+  if (
+    isLoopVariable(ast, document, selectionLine, selectedVar, selectionColumn)
+  ) {
+    return { logMessageType: LogMessageType.PrimitiveAssignment };
+  }
 
   // Whatever the type, a property selected alone is not a variable to log. A
   // parameter is one, even next to a property of the same name:
