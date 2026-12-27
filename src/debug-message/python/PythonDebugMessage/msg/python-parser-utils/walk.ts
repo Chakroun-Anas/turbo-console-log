@@ -1,4 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
+import { isWalrus } from '../oneLineBlock/boundNames';
 import type { PythonProgram } from './types';
 
 /** Convert a 0-based line number to its character offset in the source. */
@@ -115,7 +116,7 @@ export function firstSuiteChild(
   return null;
 }
 
-/** Whether `child`, the first of the suite of `owner`, documents it. */
+/** Whether `child`, the first statement of the suite of `owner`, documents it. */
 function isDocstring(owner: SyntaxNode | null, child: SyntaxNode): boolean {
   return (
     ['FunctionDefinition', 'ClassDefinition'].includes(
@@ -128,8 +129,8 @@ function isDocstring(owner: SyntaxNode | null, child: SyntaxNode): boolean {
 
 /**
  * The 0-based line where a log goes at the top of a suite: its first line, or
- * the one under the docstring, which only documents when it stays first. Null
- * when the suite has nothing in it.
+ * the one under the docstring, which only documents when it stays the first
+ * statement (comments may be above it). Null when the suite has nothing in it.
  */
 function topOfSuiteLine(
   program: PythonProgram,
@@ -137,8 +138,10 @@ function topOfSuiteLine(
 ): number | null {
   const first = firstSuiteChild(program, suite);
   if (!first) return null;
-  return isDocstring(suite.parent, first)
-    ? offsetToLine(program, first.to - 1) + 1
+  let statement: SyntaxNode | null = first;
+  while (statement?.type.name === 'Comment') statement = statement.nextSibling;
+  return statement && isDocstring(suite.parent, statement)
+    ? offsetToLine(program, statement.to - 1) + 1
     : offsetToLine(program, first.from);
 }
 
@@ -262,7 +265,7 @@ export function firstBodyStatementLine(
 
 /**
  * Returns true if the condition of an if/while statement contains a walrus
- * assignment (`:=`, a `NamedExpression`). Such a name is bound *during* condition
+ * assignment (`:=`). Such a name is bound *during* condition
  * evaluation — like a loop variable — so a log referencing it must be inserted
  * inside the body, never before the statement (which would be a NameError). The
  * search is bounded to the condition (before the Body) so a walrus that appears
@@ -275,7 +278,7 @@ export function conditionContainsWalrus(stmt: SyntaxNode): boolean {
     let child = node.firstChild;
     while (child) {
       if (child.from >= bound) break;
-      if (child.type.name === 'NamedExpression') return true;
+      if (isWalrus(child)) return true;
       if (search(child)) return true;
       child = child.nextSibling;
     }

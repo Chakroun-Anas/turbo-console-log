@@ -1,4 +1,5 @@
 import type { PhpInsertionCase } from './types';
+import { insertedLog } from './withLog';
 
 const greet = `<?php
 function greet(object $user): string
@@ -124,6 +125,32 @@ $changed = $old->name !== $user->name;
 var_dump("🚀 ~ \\$user->name:", $user->name);
 echo $changed;`,
   },
+  insertedLog(
+    'a property of a value checked by instanceof is logged with its owner',
+    `<?php
+function read($response)
+{
+>>    var_dump("🚀 ~ read ~ \\$response->base:", $response->base);
+    return $response->«base» instanceof Stream
+        ? $response->stream()
+        : $response->text();
+}`,
+  ),
+  insertedLog(
+    'a property read at a calculated index is logged with its owner',
+    `<?php
+>>var_dump("🚀 ~ \\$types[\\$index-1]->name:", $types[$index-1]->name);
+$links = [
+    'previous' => $index === 0 ? null : $types[$index - 1]->«name»,
+];`,
+  ),
+  insertedLog(
+    'a property after a name in quotes is logged with its owner',
+    `<?php
+$group->set($config->{'group-provider'}[0]->«value» ?: null);
+>>var_dump("🚀 ~ \\$config->{'group-provider'}[0]->value:", $config->{'group-provider'}[0]->value);
+done();`,
+  ),
 ];
 
 export default propertyNameCases;

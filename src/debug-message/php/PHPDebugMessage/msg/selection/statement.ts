@@ -1,10 +1,15 @@
 import type { PHPNode } from '../php-parser-utils/types';
 import type { PlacedNode } from './nodes';
 
-/** Whether `parent` holds `node` in a list of statements, between which a log can go. */
-function listsStatement(parent: PHPNode, node: PHPNode): boolean {
-  const { children } = parent as { children?: PHPNode[] };
-  return Array.isArray(children) && children.includes(node);
+/**
+ * The statements that `parent` holds, between which a log can go. Nothing runs
+ * between the cases of a `switch`.
+ */
+export function statementsIn(parent: PHPNode | undefined): PHPNode[] {
+  const { children } = (parent ?? {}) as { children?: PHPNode[] };
+  return Array.isArray(children)
+    ? children.filter(({ kind }) => kind !== 'case')
+    : [];
 }
 
 /**
@@ -17,7 +22,9 @@ export function statementAround({
 }: PlacedNode): PHPNode | null {
   const path = [...ancestors, node];
   for (let i = path.length - 1; i > 0; i--) {
-    if (listsStatement(path[i - 1], path[i]) && path[i].loc) return path[i];
+    if (statementsIn(path[i - 1]).includes(path[i]) && path[i].loc) {
+      return path[i];
+    }
   }
   return null;
 }

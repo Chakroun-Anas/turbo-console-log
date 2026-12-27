@@ -92,7 +92,7 @@ export {
 } from './guards';
 
 // AST walker
-export { walk } from './walk';
+export { walk, walkChildren } from './walk';
 
 // Shared resolution helpers
 export { isCallLikeExpression } from './callLike';

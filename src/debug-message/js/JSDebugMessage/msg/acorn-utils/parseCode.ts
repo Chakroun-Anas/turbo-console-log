@@ -7,6 +7,7 @@ import { extractHtmlScript } from './html';
 import { extractSvelteScript } from './svelte';
 import { extractAstroScript } from './astro';
 import { flowCast, flowSyntax } from './flow';
+import { typeScriptNames } from './typeScriptNames';
 import { typeScriptSyntax } from './typeScriptSyntax';
 import { adjustASTLocations } from './adjustASTLocations';
 
@@ -163,6 +164,7 @@ function createParser(jsx: boolean): TurboParser {
   return acorn.Parser.extend(
     tsPlugin({ jsx }),
     ambientModuleScope,
+    typeScriptNames,
     typeScriptSyntax,
     flowCast,
   );

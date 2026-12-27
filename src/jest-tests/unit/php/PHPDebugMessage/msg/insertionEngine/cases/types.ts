@@ -14,6 +14,8 @@ export interface PhpInsertionCase {
   selectionColumn?: number;
   /** The whole file after the insertion. */
   expected: string;
+  /** Whether a message says why there is no log, in a file left as it is. */
+  saysWhy?: boolean;
   settings?: Partial<ExtensionProperties>;
   logFunction?: string;
 }

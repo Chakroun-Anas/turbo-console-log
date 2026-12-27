@@ -20,9 +20,9 @@ export function lineAboveToolComment(code: string, line: number): number {
 
 /**
  * Whether the code after the log would be read as the rest of it: a log without
- * a semicolon in front of `[a, b] = [b, a]` or `(() => {})()`.
+ * a semicolon in front of `[a, b] = [b, a]`, `(() => {})()` or `<App />`.
  */
 export function joinsNextCode(codeAfter: string): boolean {
   const next = codeAfter.replace(/^(\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)+/, '');
-  return /^([([`/*,.]|[+-](?![+-]))/.test(next);
+  return /^([([`/*,.]|<(?!\/)|[+-](?![+-]))/.test(next);
 }

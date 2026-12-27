@@ -58,14 +58,20 @@ describe('PHP insertion: the file the user gets', () => {
   it.each(cases.map((testCase) => [testCase.name, testCase] as const))(
     '%s',
     (_name, testCase) => {
+      const showMessage = jest
+        .mocked(vscode.window.showInformationMessage)
+        .mockClear();
       const result = fileAfterInsertion(testCase);
+      expect(showMessage).toHaveBeenCalledTimes(testCase.saysWhy ? 1 : 0);
       expect(result).toBe(testCase.expected);
       expect(() => parseCode(result, getPhpParser())).not.toThrow();
     },
   );
 
   // A wrapped log has a line above its label
-  const withOneLog = cases.filter(({ settings }) => !settings?.wrapLogMessage);
+  const withOneLog = cases.filter(
+    ({ settings, saysWhy }) => !settings?.wrapLogMessage && !saysWhy,
+  );
   it.each(withOneLog.map((testCase) => [testCase.name, testCase] as const))(
     'the label has the line of the log: %s',
     (_name, testCase) => {

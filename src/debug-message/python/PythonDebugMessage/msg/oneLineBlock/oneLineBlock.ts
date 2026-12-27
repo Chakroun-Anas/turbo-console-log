@@ -5,7 +5,14 @@ import {
   lineToOffset,
   offsetToLine,
 } from '../python-parser-utils/walk';
-import { boundNames, childrenOf, writtenNames } from './boundNames';
+import type { SplitReturn } from '../splitReturn';
+import {
+  boundNames,
+  childrenOf,
+  namesIn,
+  readNames,
+  writtenNames,
+} from './boundNames';
 
 /** A block written on the line of its header, and where the log goes in it. */
 export interface BlockToOpen {
@@ -13,6 +20,8 @@ export interface BlockToOpen {
   statements: SyntaxNode[];
   /** The number of statements that go before the log. */
   statementsBefore: number;
+  /** The `return` of the block that the log goes in the middle of. */
+  split?: SplitReturn;
 }
 
 /** Where a log goes: next to the statement that holds the block, or in it. */
@@ -35,12 +44,13 @@ const LEAVING_STATEMENTS = new Set([
   'ContinueStatement',
 ]);
 
-function leaves({ type }: SyntaxNode): boolean {
+/** Whether the code under the statement is not reached from it. */
+export function leaves({ type }: SyntaxNode): boolean {
   return LEAVING_STATEMENTS.has(type.name);
 }
 
 /** The statements of a block, one by one when `;` separates them. */
-function statementsOf(node: SyntaxNode): SyntaxNode[] {
+export function statementsOf(node: SyntaxNode): SyntaxNode[] {
   return childrenOf(node).flatMap((child) => {
     if (child.type.name === 'StatementGroup') return statementsOf(child);
     return [':', ';', 'Comment'].includes(child.type.name) ? [] : [child];
@@ -86,20 +96,23 @@ function isOnHeaderLine(program: PythonProgram, body: SyntaxNode): boolean {
  * header (`if ready: count = 1`). The block has no line for a log: it goes next
  * to the whole statement, or in the block when only the block has the value.
  * Null when the usual rules apply.
+ *
+ * @param split The `return` that creates the selected name
  */
 export function placeInOneLineBlock(
   program: PythonProgram,
   source: string,
   selection: Selection,
+  split: SplitReturn | null,
 ): Place | null {
   const node = selectedNode(program, selection);
   const body = node && blockOf(node);
   if (!node || !body?.parent || !isOnHeaderLine(program, body)) return null;
 
   const { expression } = selection;
-  const root = expression.match(/^\w+/)?.[0];
+  const names = [expression, ...readNames(expression)];
   const isSelected = ({ from, to }: SyntaxNode): boolean =>
-    [expression, root].includes(source.slice(from, to));
+    names.includes(source.slice(from, to));
   const isBound = boundNames(body).some(isSelected);
   const statements = statementsOf(body);
 
@@ -117,6 +130,9 @@ export function placeInOneLineBlock(
     ({ from, to }) => from <= node.from && node.to <= to,
   );
   if (index < 0) return null;
+  if (split) {
+    return { toOpen: { body, statements, statementsBefore: index + 1, split } };
+  }
   const statementsBefore = leaves(statements[index]) ? index : index + 1;
   // In `name = name.strip()`, only the first `name` is the one written
   const isWritten =
@@ -124,8 +140,17 @@ export function placeInOneLineBlock(
     writtenNames(statements[index]).some(
       ({ from, to }) => from <= node.from && node.to <= to,
     );
+  // `send(user.name)` in `if user: send(user.name)` needs the condition
+  const isProtected =
+    !/^[\w.]+$/.test(expression) ||
+    (expression.includes('.') &&
+      childrenOf(body.parent)
+        .filter(({ type }) => type.name !== 'Body')
+        .flatMap(namesIn)
+        .some(isSelected));
   const hasToBeInside =
     isBound ||
+    isProtected ||
     ['FunctionDefinition', 'ClassDefinition'].includes(body.parent.type.name) ||
     (isWritten && statements.slice(statementsBefore).some(leaves));
   if (hasToBeInside) return { toOpen: { body, statements, statementsBefore } };

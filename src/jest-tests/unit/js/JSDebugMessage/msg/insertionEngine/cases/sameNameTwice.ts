@@ -33,7 +33,7 @@ const at = (
   expectedLine: selectionLine + 1,
 });
 
-// `state` only exists inside its arrow function, which is opened for the log
+// The arrow function around the property is opened for the log
 const selector = [
   'export function Counter({ limit }: Props) {',
   '  const counter = useSelector((state) => state.counter);',
@@ -69,7 +69,7 @@ export const sameNameTwiceCases: InsertionEngineCase[] = [
   at(4, 'error', 'last', 'error'),
   inSelector(1, 'counter', 'state.counter', true),
   inSelector(2, 'total', 'cart.total', true),
-  inSelector(3, 'max', 'limit.max', false),
+  inSelector(3, 'max', 'limit.max', true),
   inSelector(4, 'isServer', 'caller.isServer', true),
   {
     name: 'property of an arrow parameter: printed whole when the arrow is opened',

@@ -8,9 +8,14 @@ import { logMsgIndent } from './logMsgIndent/logMsgIndent';
 import { fullExpression } from './fullExpression';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent/constructDebuggingMsgContent';
 import { constructDebuggingMsg } from './constructDebuggingMsg/constructDebuggingMsg';
+import { selectionStart } from '@/debug-message/js/JSDebugMessage/msg/acorn-utils/selectionStart';
 import { insertDebugMessage } from '@/debug-message/js/JSDebugMessage/msg/insertDebugMessage/insertDebugMessage';
-import { openBlock, openedLogLine, placeInOneLineBlock } from './oneLineBlock';
+import { openBlock, openedLogLine } from './oneLineBlock';
+import { offsetToLine } from './python-parser-utils/walk';
 import { expressionThatBinds } from './shortLived';
+import { cutReturn, splitLogLine } from './splitReturn';
+import { walrusPlace } from './walrus';
+import { specialPlace } from './logMessageLine/specialPlace';
 import {
   isLoggingModuleImported,
   loggingImportInsertLine,
@@ -49,11 +54,10 @@ export function msg(
     line: lineOfSelectedVar,
     column: selectionColumn,
   };
-  const expression = expressionThatBinds(
-    program,
-    document.getText(),
-    placeOfSelection,
-  );
+  const walrus = walrusPlace(program, document.getText(), placeOfSelection);
+  const expression =
+    expressionThatBinds(program, document.getText(), placeOfSelection) ??
+    (walrus === 'inside' ? 'condition' : null);
   if (expression) {
     window.showInformationMessage(
       `Turbo: no log was inserted, ${selectedVar} only has a value inside the ${expression}.`,
@@ -62,30 +66,37 @@ export function msg(
   }
 
   const logMsg = logMessage(program, document, lineOfSelectedVar, selectedVar);
-  const place = placeInOneLineBlock(
+  const place = specialPlace(
     program,
     document.getText(),
     placeOfSelection,
+    walrus === 'inside' ? null : walrus,
   );
+  const split = place && 'split' in place ? place.split : null;
   const toOpen = place && 'toOpen' in place ? place.toOpen : null;
   const lineOfLogMsg =
     place && 'line' in place
       ? place.line
       : toOpen
         ? openedLogLine(program, document.getText(), toOpen)
-        : logMessageLine(
-            program,
-            document,
-            selectedVar,
-            lineOfSelectedVar,
-            logMsg,
-          );
-  const spacesBeforeMsg = logMsgIndent(
-    program,
-    document,
-    lineOfSelectedVar,
-    lineOfLogMsg,
-  );
+        : split
+          ? splitLogLine(program, split)
+          : logMessageLine(
+              program,
+              document,
+              selectedVar,
+              lineOfSelectedVar,
+              logMsg,
+            );
+  const spacesBeforeMsg =
+    place && 'indent' in place && place.indent !== undefined
+      ? place.indent
+      : logMsgIndent(
+          program,
+          document,
+          lineOfSelectedVar,
+          split ? offsetToLine(program, split.statement.from) : lineOfLogMsg,
+        );
   const debuggingMsgContent = constructDebuggingMsgContent(
     program,
     document,
@@ -94,11 +105,14 @@ export function msg(
     lineOfLogMsg,
     {
       ...extensionProperties,
-      // The block that gets opened has no empty line around its log
+      // The code that gets rewritten has no empty line around its log
       insertEmptyLineBeforeLogMessage:
-        !toOpen && extensionProperties.insertEmptyLineBeforeLogMessage,
+        !toOpen &&
+        !split &&
+        extensionProperties.insertEmptyLineBeforeLogMessage,
     },
     logFunction,
+    selectionStart(document, lineOfSelectedVar, selection, selectionColumn),
   );
   const debuggingMsg = constructDebuggingMsg(
     extensionProperties,
@@ -109,6 +123,8 @@ export function msg(
 
   if (toOpen) {
     openBlock(textEditor, document, program, toOpen, debuggingMsg, tabSize);
+  } else if (split) {
+    cutReturn(textEditor, document, split, debuggingMsg, spacesBeforeMsg);
   } else {
     insertDebugMessage(
       document,

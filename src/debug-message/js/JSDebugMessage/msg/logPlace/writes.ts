@@ -52,6 +52,13 @@ export function writtenBy(node: AcornNode): AcornNode[] {
   }
 }
 
+/** Whether the code reads the old value: `count++`. */
+export function isPostfix(write: AcornNode): boolean {
+  return (
+    write.type === 'UpdateExpression' && !(write as { prefix?: boolean }).prefix
+  );
+}
+
 /** The names of the variables that get a value when `node` runs. */
 export function namesWrittenIn(node: AcornNode): string[] {
   const names: string[] = [];

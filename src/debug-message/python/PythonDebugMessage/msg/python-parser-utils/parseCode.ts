@@ -1,5 +1,5 @@
-import { parser } from '@lezer/python';
 import type { TextDocument } from 'vscode';
+import { readTree } from './readTree';
 import type { PythonProgram } from './types';
 
 function buildLineOffsets(text: string): number[] {
@@ -14,7 +14,7 @@ function buildLineOffsets(text: string): number[] {
 
 export function parseCode(document: TextDocument): PythonProgram {
   const text = document.getText();
-  const tree = parser.parse(text);
+  const tree = readTree(text);
   const lineOffsets = buildLineOffsets(text);
 
   const lines: string[] = [];

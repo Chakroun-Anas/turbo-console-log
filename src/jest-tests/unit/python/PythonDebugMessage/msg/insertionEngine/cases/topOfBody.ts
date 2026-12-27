@@ -53,6 +53,30 @@ class Hook:
         delay.wait()
 `;
 
+const commentAboveDocstring = `def merge(left, right):
+    # type: (Mapping, Mapping) -> Mapping
+    """Merge the second one into the first."""
+    left.update(right)
+
+
+class Cache:
+    def read(self, key):  # called often
+
+        # the key is hashed
+        # by the caller
+
+        """Read one value.
+
+        None when there is none.
+        """
+        return self.values[key]
+
+    def drop(self, name):
+        # only the name is needed
+        self.values.pop(name)
+        """Not a docstring."""
+`;
+
 /** Under the header, a comment on its line and the docstring stay first. */
 const topOfBodyCases: PythonInsertionCase[] = [
   {
@@ -142,6 +166,30 @@ const topOfBodyCases: PythonInsertionCase[] = [
     selectedVar: 'event',
     logLine: 22,
     log: '        print("🚀 ~ Hook ~ __call__ ~ event:", event)',
+  },
+  {
+    name: 'a parameter is logged under a docstring that follows a comment',
+    code: commentAboveDocstring,
+    line: 1,
+    selectedVar: 'left',
+    logLine: 4,
+    log: '    print("🚀 ~ merge ~ left:", left)',
+  },
+  {
+    name: 'a parameter is logged under a docstring that follows comments and empty lines',
+    code: commentAboveDocstring,
+    line: 8,
+    selectedVar: 'key',
+    logLine: 17,
+    log: '        print("🚀 ~ Cache ~ read ~ key:", key)',
+  },
+  {
+    name: 'a parameter is logged above a comment that no docstring follows',
+    code: commentAboveDocstring,
+    line: 19,
+    selectedVar: 'name',
+    logLine: 20,
+    log: '        print("🚀 ~ Cache ~ drop ~ name:", name)',
   },
 ];
 

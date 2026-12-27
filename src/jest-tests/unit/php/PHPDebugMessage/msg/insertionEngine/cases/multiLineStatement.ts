@@ -1,5 +1,5 @@
 import type { PhpInsertionCase } from './types';
-import { withLog } from './withLog';
+import { insertedLog, withLog } from './withLog';
 
 const store = `<?php
 class OrderController
@@ -162,6 +162,61 @@ foreach ($rows as $row) {
 }`,
   },
 ];
+
+multiLineStatementCases.push(
+  insertedLog(
+    'a value checked by instanceof in a condition over several lines',
+    `<?php
+>>var_dump("🚀 ~ \\$node:", $node);
+if (
+    «$node» instanceof Call
+    && 't' === $node->name
+) {
+    show($node);
+}`,
+  ),
+  insertedLog(
+    'a value checked by instanceof before a ternary over several lines',
+    `<?php
+>>var_dump("🚀 ~ \\$until:", $until);
+$time = «$until» instanceof DateTimeInterface
+    ? $until->getTimestamp()
+    : $until;`,
+  ),
+  insertedLog(
+    'a value checked by instanceof in an elseif over several lines',
+    `<?php
+if ($isEmpty) {
+    skip();
+} elseif (
+    «$node» instanceof Call
+    && 't' === $node->name
+) {
+>>    var_dump("🚀 ~ \\$node:", $node);
+    show($node);
+}`,
+  ),
+  {
+    name: 'a parameter checked by instanceof in an arrow function is logged in it',
+    code: `<?php
+$titles = array_map(fn ($event) => [
+    'title' => $event instanceof Party
+        ? 'party'
+        : 'other',
+], $events);`,
+    line: 3,
+    selectedVar: '$event',
+    expected: `<?php
+$titles = array_map(function ($event) {
+    var_dump("🚀 ~ \\$event:", $event);
+    return [
+    'title' => $event instanceof Party
+        ? 'party'
+        : 'other',
+];
+}, $events);`,
+  },
+);
 
 const loop = `<?php
 foreach (

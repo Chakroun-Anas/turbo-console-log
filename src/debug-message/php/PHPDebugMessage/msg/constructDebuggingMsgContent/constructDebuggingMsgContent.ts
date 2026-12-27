@@ -13,6 +13,8 @@ import {
   buildLogMessage,
   getFileName,
   getEnclosingContext,
+  keepBackslashes,
+  selectQuote,
 } from './helpers';
 import type { Program } from '../php-parser-utils';
 
@@ -25,6 +27,7 @@ import type { Program } from '../php-parser-utils';
  * @param lineOfLogMsg The line number where the log message will be inserted
  * @param extensionProperties Configuration properties for the extension
  * @param logFunction The PHP logging function to use (var_dump, error_log, print_r)
+ * @param selectionOffset Where the selection starts, when it is known
  * @returns The constructed debugging message content
  */
 export function constructDebuggingMsgContent(
@@ -38,6 +41,7 @@ export function constructDebuggingMsgContent(
     'wrapLogMessage' | 'insertEmptyLineAfterLogMessage'
   >,
   logFunction: string,
+  selectionOffset?: number,
 ): string {
   const {
     includeFilename,
@@ -59,15 +63,16 @@ export function constructDebuggingMsgContent(
     lineOfSelectedVar,
     insertEnclosingClass,
     insertEnclosingFunction,
+    selectionOffset,
   );
 
   const actualLineNum =
     lineOfLogMsg + (insertEmptyLineBeforeLogMessage ? 2 : 1);
 
-  // Ensure variable has $ prefix, except for a static access: `Counter::$count`
-  const cleanVar = /^(\$|\\?\w[\w\\]*::)/.test(selectedVar)
-    ? selectedVar
-    : `$${selectedVar}`;
+  // A variable selected without its `$`: `user`, `user->name` or `user['name']`
+  const cleanVar = /^[a-z_]\w*(\??->|\[|$)/i.test(selectedVar)
+    ? `$${selectedVar}`
+    : selectedVar;
 
   // Build message parts using helper functions
   const parts: string[] = [];
@@ -88,7 +93,12 @@ export function constructDebuggingMsgContent(
     ...addEnclosingContext(className, functionName, delimiterInsideMessage),
   );
 
-  parts.push(...addVariable(cleanVar, logMessageSuffix));
+  parts.push(
+    ...addVariable(
+      keepBackslashes(cleanVar, selectQuote(quote, cleanVar)),
+      logMessageSuffix,
+    ),
+  );
 
   // Build final message
   const result = buildLogMessage(parts, logFunction, quote, cleanVar);

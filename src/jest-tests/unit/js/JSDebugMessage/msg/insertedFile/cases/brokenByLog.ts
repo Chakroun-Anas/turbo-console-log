@@ -125,7 +125,7 @@ export function parse(input: string | Buffer): number {
       useFactory: (config: ConfigService) => {
         const host = config.get('DB_HOST');
         const database = config.get('DB_NAME');
->>        console.log("🚀 ~ AppModule ~ \`postgres://\${host}/\${database}\`:", \`postgres://\${host}/\${database}\`)
+>>        console.log("🚀 ~ AppModule ~ useFactory ~ \`postgres://\${host}/\${database}\`:", \`postgres://\${host}/\${database}\`)
         return {
           type: 'postgres',
           url: «\`postgres://\${host}/\${database}\`»,
@@ -209,7 +209,7 @@ export class AppModule {}`,
     name,
     «size» = 10,
   }: Options): Promise<Result<T>> => {
->>    console.log("🚀 ~ size:", size)
+>>    console.log("🚀 ~ search ~ size:", size)
     return load(name, size);
   },
 };`,
@@ -232,5 +232,16 @@ export enum Mode {
 }
 >>console.log("🚀 ~ Mode.List:", Mode.List)
 start(Mode.List);`,
+  ),
+  insertedLog(
+    'a loop whose empty body is under its head',
+    '.js',
+    `function skip(bytes, flags) {
+  var at = 10;
+>>  console.log("🚀 ~ skip ~ flags:", flags)
+  for (var left = («flags» >> 3 & 1); left > 0; left -= !bytes[at++])
+    ;
+  return at;
+}`,
   ),
 ];

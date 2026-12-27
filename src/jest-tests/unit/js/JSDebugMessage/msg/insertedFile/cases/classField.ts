@@ -1,4 +1,9 @@
-import { withLog, type InsertedFileCase } from './types';
+import {
+  insertedLog,
+  selectionIn,
+  withLog,
+  type InsertedFileCase,
+} from './types';
 
 const service = `import { HttpClient, inject } from './http';
 
@@ -311,9 +316,50 @@ export const classFieldCases: InsertedFileCase[] = [
       `size = 1;
 
   constructor() {
-    console.log("🚀 ~ OneLine ~ get ~ this.size:", this.size)
+    console.log("🚀 ~ OneLine ~ this.size:", this.size)
   }
   get()`,
     ),
+  },
+  insertedLog(
+    'a text with the word this is logged as it is written',
+    '.ts',
+    `class Setup {
+  static readonly MESSAGE = new Text(«localize('trust', "Trust this folder")»);
+}
+>>console.log(\`🚀 ~ Setup ~ localize('trust', "Trust this folder"):\`, localize('trust', "Trust this folder"))
+run();`,
+  ),
+  insertedLog(
+    'a static field that reads its own class is logged after it',
+    '.ts',
+    `class Colors {
+  private static loose = /a+/;
+  static strict = new RegExp(\`^\${«Colors.loose.source»}$\`, 'i');
+}
+>>console.log("🚀 ~ Colors ~ Colors['loose'].source:", Colors['loose'].source)
+run();`,
+  ),
+  insertedLog(
+    'a key of a class field whose call holds a function is logged as this call',
+    '.ts',
+    `class Combobox {
+  pattern = new Pattern({ «popup»: computed(() => this.read()) });
+  constructor() {
+>>    console.log("🚀 ~ Combobox ~ computed(() => this.read()):", computed(() => this.read()))
+    this.open();
+  }
+}`,
+  ),
+  {
+    name: 'a static field that reads the parent class says why it is not logged',
+    fileExtension: '.js',
+    ...selectionIn(`class Page extends Base {
+  static title = read(«super.title»);
+}`),
+    expected: `class Page extends Base {
+  static title = read(super.title);
+}`,
+    saysWhy: true,
   },
 ];

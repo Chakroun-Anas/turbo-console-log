@@ -38,5 +38,5 @@ export function selectQuote(defaultQuote: string, content: string): string {
 export function quotable(content: string, quote: string): string {
   return quote !== '`' || fits(quote, content)
     ? content
-    : content.replace(/\\|`|\$(?=\{)/g, '\\$&');
+    : content.replace(/`|\$(?=\{)/g, '\\$&');
 }

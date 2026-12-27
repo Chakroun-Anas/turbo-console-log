@@ -1,5 +1,6 @@
 import type { TextEditorEdit, TextDocument } from 'vscode';
 import { ExtensionProperties } from '@/entities';
+import { selectionStart } from '@/debug-message/js/JSDebugMessage/msg/acorn-utils/selectionStart';
 import { isInHtml, parseCode } from './php-parser-utils';
 import { logMessage } from './logMessage';
 import { type PHPLogMessage } from './logMessage/phpLogMessageTypes';
@@ -9,7 +10,7 @@ import { constructDebuggingMsg } from './constructDebuggingMsg';
 import { constructDebuggingMsgContent } from './constructDebuggingMsgContent';
 import { insertDebugMessage } from './insertDebugMessage';
 import { lineAroundStatement } from './lineAroundStatement';
-import { findSelection, fullExpression } from './selection';
+import { findSelection, fullExpression, whyNoValue } from './selection';
 import {
   needTransformation,
   performTransformation,
@@ -91,19 +92,39 @@ export function msg(
     lineOfSelectedVar,
     logMsg,
   );
-  const placed = findSelection(ast, code, lineOfSelectedVar, selectedVar);
+  const placed = findSelection(
+    ast,
+    code,
+    lineOfSelectedVar,
+    selectedVar,
+    selectionColumn,
+  );
+  const reason = placed && whyNoValue(placed, selectedVar);
+  if (reason) {
+    vscodeModule?.window.showInformationMessage(
+      `Turbo: no log was inserted, ${reason}`,
+    );
+    return;
+  }
   // Arrow functions, empty functions, code written on one line...
   const isTransformed = needTransformation(
     ast,
     document,
     lineOfSelectedVar,
     selectedVar,
+    selectionColumn,
   );
   const lineAroundSelection = placed
-    ? lineAroundStatement(placed, lineForType)
+    ? lineAroundStatement(placed, lineForType, code)
     : lineForType;
   const lineOfLogMsg = isTransformed
-    ? transformedLogLine(ast, document, lineOfSelectedVar, selectedVar)
+    ? transformedLogLine(
+        ast,
+        document,
+        lineOfSelectedVar,
+        selectedVar,
+        selectionColumn,
+      )
     : lineAroundSelection;
 
   // 4. Calculate indentation
@@ -128,6 +149,7 @@ export function msg(
         !isTransformed && extensionProperties.insertEmptyLineBeforeLogMessage,
     },
     logFunction,
+    selectionStart(document, lineOfSelectedVar, selection, selectionColumn),
   );
 
   // 6. Construct the final debugging message with wrapping if enabled
@@ -145,7 +167,7 @@ export function msg(
       lineOfSelectedVar,
       selectedVar,
       debuggingMsg,
-      { tabSize },
+      { tabSize, selectionColumn },
     );
     if (vscodeModule) {
       applyTransformedCode(vscodeModule, document, transformedCode);
@@ -154,12 +176,13 @@ export function msg(
   }
 
   // 7. Insert the debug message into the document
-  const lineStart = code.split('\n').slice(0, lineOfLogMsg).join('\n').length;
+  const linesAbove = code.split('\n').slice(0, lineOfLogMsg);
+  const lineStart = linesAbove.join('\n').length;
   insertDebugMessage(
     document,
     textEditor,
     lineOfLogMsg,
-    isInHtml(code, lineStart + 1)
+    isInHtml(code, lineOfLogMsg === 0 ? 0 : lineStart + 1)
       ? `${spacesBeforeMsg}<?php ${debuggingMsg.trim()} ?>`
       : debuggingMsg,
     extensionProperties.insertEmptyLineBeforeLogMessage,

@@ -73,6 +73,12 @@ describe('Python insertion: the file the user gets', () => {
     ['rates[user.id]', `r = [rates[user.id] for user in us]`, 'comprehension'],
     ['name', `rows = sorted(rows, key=lambda name: name.lower())`, 'lambda'],
     ['x', `total = lambda x, y=1: x * y`, 'lambda'],
+    ['b', `r = [use(b) for a in rows if (b := a.b)]`, 'comprehension'],
+    ['use(b)', `r = [use(b) for a in rows if (b := a.b)]`, 'comprehension'],
+    ['b', `r = sorted(rows, key=lambda a: (b := a.b) and b.c)`, 'lambda'],
+    ['b', `r = a and (b := a.b)`, 'condition'],
+    ['b', `if a or (b := find()):\n    run()`, 'condition'],
+    ['b.c', `def f(a): return (a or (b := g())) and b.c`, 'condition'],
   ])('says why %s is not logged in %s', (selectedVar, code, expression) => {
     const showMessage = jest.mocked(window.showInformationMessage).mockClear();
     const file = `${code}\nprint('done')`;

@@ -1,10 +1,11 @@
 import { TextDocument } from 'vscode';
-import type { AcornNode, ArrowFunctionExpression } from '../acorn-utils';
+import type { ArrowFunctionExpression } from '../acorn-utils';
 import { moveLines } from './moveLines';
 import { indentAt } from './placeInBlock';
+import { freeName, writtenTarget } from './splitStatement';
 import { withoutComments } from './text';
-import type { LogPlace } from './types';
-import { writeOf } from './writes';
+import type { LoggedSelection, LogPlace } from './types';
+import { writeSeen } from './writeBefore';
 
 const LEADING_COMMENT = /^\s*(\/\/[^\n]*|\/\*[\s\S]*?\*\/)/;
 
@@ -20,30 +21,16 @@ function commentsAfter(text: string): { comments: string[]; rest: string } {
   }
 }
 
-/** Whether the value of the arrow is what the selected variable gets: `body += chunk`. */
-function assignsSelection(
-  body: AcornNode,
-  selection?: { start: number; end: number },
-): boolean {
-  const isCounted =
-    body.type === 'UpdateExpression' && (body as { prefix?: boolean }).prefix;
-  return (
-    !!selection &&
-    (body.type === 'AssignmentExpression' || !!isCounted) &&
-    writeOf([body], selection.start, selection.end) === body
-  );
-}
-
 /**
  * The place in an arrow function that has no block: it gets one, that logs and
- * returns the same value. A variable the arrow assigns is logged once it has
+ * returns the same value. A variable the arrow changes is logged once it has
  * its value.
  */
 export function placeInArrow(
   document: TextDocument,
   arrow: ArrowFunctionExpression,
   tabSize: number,
-  selection?: { start: number; end: number },
+  selection?: Pick<LoggedSelection, 'nodes' | 'start' | 'end'>,
 ): LogPlace & { kind: 'rewrite' } {
   const sourceCode = document.getText();
   const { body } = arrow;
@@ -75,16 +62,31 @@ export function placeInArrow(
 
   const before: string[] = [];
   const after = [...comments.map((comment) => indent + comment)];
-  if (assignsSelection(body, selection)) {
-    const target = (body as AcornNode & { left?: AcornNode }).left;
-    const { start, end } =
-      target ?? (body as AcornNode & { argument: AcornNode }).argument;
+  const written =
+    selection &&
+    writeSeen(
+      body,
+      selection.nodes,
+      selection.start,
+      selection.end,
+      sourceCode,
+    );
+  const target = written && writtenTarget(body, selection);
+  const returned = isWrapped ? `(\n${valueIndent}${value}\n${indent})` : value;
+  if (target) {
     before.push(...after.splice(0), `${indent}${value};`);
-    after.push(`${indent}return ${sourceCode.slice(start, end)};`);
-  } else if (isWrapped) {
-    after.push(`${indent}return (\n${valueIndent}${value}\n${indent});`);
+    after.push(
+      `${indent}return ${sourceCode.slice(target.start, target.end)};`,
+    );
+  } else if (written) {
+    const name = freeName(sourceCode.slice(arrow.start, arrow.end));
+    // `const result = a, b` would declare two variables
+    const isList = body.type === 'SequenceExpression' && !isWrapped;
+    const kept = isList ? `(${returned})` : returned;
+    before.push(...after.splice(0), `${indent}const ${name} = ${kept};`);
+    after.push(`${indent}return ${name};`);
   } else {
-    after.push(`${indent}return ${value};`);
+    after.push(`${indent}return ${returned};`);
   }
 
   return {

@@ -69,6 +69,32 @@ HTML;
     settings: { wrapLogMessage: true },
     logFunction: 'error_log',
   },
+  insertedLog(
+    'a value of a statement without semicolon is logged before it',
+    `<?php
+if ($isReady) {
+>>    var_dump("🚀 ~ \\$name:", $name);
+    printf(__('Hello %s'), "<b>{«$name»}</b>")
+    ?>
+    <p></p>
+<?php }`,
+  ),
+  insertedLog(
+    'a value written by a statement without semicolon is logged under the closing tag',
+    `<?php
+$ready = true;
+«$name» = read()
+?>
+>><?php var_dump("🚀 ~ \\$name:", $name); ?>
+<p></p>`,
+  ),
+  insertedLog(
+    'a condition on the first line of a page is logged in PHP code',
+    `>><?php var_dump("🚀 ~ \\$error['trace']:", $error['trace']); ?>
+<?php if («$error['trace']») { ?>
+<p></p>
+<?php } ?>`,
+  ),
 ];
 
 export default pageCases;

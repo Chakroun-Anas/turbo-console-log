@@ -13,3 +13,13 @@ export function quoteText(text: string, quote: string): string {
   const special = quote === '"' ? /["$]/g : /'/g;
   return `${quote}${text.replace(special, '\\$&')}${quote}`;
 }
+
+/**
+ * The code to show in a label between two `quote`: PHP would read some of its
+ * backslashes with the character after them, as in `App\new_\User`.
+ */
+export function keepBackslashes(code: string, quote: string): string {
+  const read =
+    quote === '"' ? /\\{2,}|\\(?=[nrtvefxu0-7$"]|$)/g : /\\{2,}|\\(?='|$)/g;
+  return code.replace(read, (backslashes) => backslashes + backslashes);
+}

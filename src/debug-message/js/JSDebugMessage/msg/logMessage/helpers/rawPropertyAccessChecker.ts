@@ -8,11 +8,9 @@ import {
   findObjectLiteralKey,
   findPropertyAccessByName,
   isIdentifier,
-  readsBlocklessArrowParameter,
   selectionStart,
   walk,
 } from '../../acorn-utils';
-import { needTransformation } from '../../transformer';
 
 /**
  * Helper to get text from source code at node position
@@ -101,19 +99,6 @@ export function propertyAccessPath(
     selectionColumn,
   );
   if (!access) return undefined;
-  // Unless the arrow is opened for the log, its parameters are out of reach
-  if (
-    readsBlocklessArrowParameter(ast, access) &&
-    !needTransformation(
-      ast,
-      document,
-      selectionLine,
-      selectedText,
-      selectionColumn,
-    )
-  ) {
-    return undefined;
-  }
   return (
     loggableText(access, document.getText()) ?? JSON.stringify(selectedText)
   );
@@ -136,9 +121,10 @@ function checked(deepObjectPath: string): RawPropertyAccessCheck {
  * - a declared root: `person.family.mother`
  * - a member-assigned root: `this.state.ready`, `module.exports.a`
  * - no root: a key is not a binding, so the property's value is logged
- *   (`id: user.id` logs `user.id`). A value that cannot be logged again
- *   (`stamp: now()`) is replaced by the key name as a string: the bare key
- *   would be an undeclared identifier and throw a ReferenceError at runtime.
+ *   (`id: user.id` logs `user.id`, `title: t('Hello')` logs `t('Hello')`). A
+ *   value that cannot be logged again (`id: count++`, a function) is replaced
+ *   by the key name as a string: the bare key would be an undeclared
+ *   identifier and throw a ReferenceError at runtime.
  */
 function objectKeyPath(key: ObjectLiteralKey, sourceCode: string): string {
   const path = key.keyPath
@@ -171,38 +157,53 @@ function accessTo(
     : `[${getNodeText(key, sourceCode)}]`;
 }
 
-/**
- * Types whose evaluation has side effects: logging a value that contains one
- * would run it a second time (`id: nextId()`).
- */
-const SIDE_EFFECT_TYPES = new Set([
-  'CallExpression',
-  'NewExpression',
-  'ImportExpression',
-  'TaggedTemplateExpression',
-  'AwaitExpression',
+const FUNCTION_TYPES = new Set([
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'ClassExpression',
+]);
+
+/** Types that change the variables of the code each time they are evaluated. */
+const CHANGES_CODE_TYPES = new Set([
   'YieldExpression',
   'UpdateExpression',
   'AssignmentExpression',
 ]);
 
+/** Types whose evaluation runs some code: a log would run it a second time. */
+const SIDE_EFFECT_TYPES = new Set([
+  ...CHANGES_CODE_TYPES,
+  'CallExpression',
+  'NewExpression',
+  'ImportExpression',
+  'TaggedTemplateExpression',
+  'AwaitExpression',
+]);
+
 /**
  * The value's source when it can be logged as is: an expression that is not a
- * function and does not re-run side effects. A multi-line value is joined onto
- * one line (the log label repeats it) unless it holds a template literal or a
- * comment, whose content a join would change. Undefined otherwise.
+ * function, or a short call that is given one, and does not change the
+ * variables of the code. A multi-line value is
+ * joined onto one line (the log label repeats it) unless it holds a template
+ * literal or a comment, whose content a join would change. Undefined otherwise.
  */
 function loggableValue(
   property: Property,
   sourceCode: string,
 ): string | undefined {
   if (property.method || property.kind !== 'init') return undefined;
-  return loggableText(property.value, sourceCode);
+  return loggableText(
+    property.value,
+    sourceCode,
+    (type) => !CHANGES_CODE_TYPES.has(type),
+  );
 }
 
 function loggableText(
   value: AcornNode,
   sourceCode: string,
+  isLoggable: (type: string) => boolean = (type) =>
+    !SIDE_EFFECT_TYPES.has(type),
 ): string | undefined {
   const text = getNodeText(value, sourceCode);
   if (!text) return undefined;
@@ -212,10 +213,9 @@ function loggableText(
   walk(value, (node: AcornNode): boolean | void => {
     if (node.type === 'TemplateLiteral') hasTemplate = true;
     if (
-      SIDE_EFFECT_TYPES.has(node.type) ||
-      node.type === 'FunctionExpression' ||
-      node.type === 'ArrowFunctionExpression' ||
-      node.type === 'ClassExpression' ||
+      !isLoggable(node.type) ||
+      (FUNCTION_TYPES.has(node.type) &&
+        (value.type !== 'CallExpression' || text.includes('\n'))) ||
       (node.type === 'UnaryExpression' &&
         (node as { operator?: string }).operator === 'delete')
     ) {

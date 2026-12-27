@@ -60,7 +60,22 @@ export function placeInBlock(
     };
   }
 
-  // Each statement with the comment in front of it
+  const lines = linesOf(sourceCode, body, indent);
+  return openedBlock(
+    document,
+    body,
+    indent,
+    lines.slice(0, index),
+    lines.slice(index),
+  );
+}
+
+/** A line for each statement of a block, with the comment in front of it. */
+export function linesOf(
+  sourceCode: string,
+  body: BlockStatement,
+  indent: string,
+): string[] {
   let end = body.start + 1;
   const lines = body.body.map((statement) => {
     const text = sourceCode.slice(end, statement.end).trim();
@@ -68,15 +83,27 @@ export function placeInBlock(
     return indent + text;
   });
   const comment = sourceCode.slice(end, body.end - 1).trim();
-  if (comment) lines.push(indent + comment);
+  return comment ? [...lines, indent + comment] : lines;
+}
+
+/** The place in a block written on one line, between two parts of its code. */
+export function openedBlock(
+  document: TextDocument,
+  { start, end }: BlockStatement,
+  indent: string,
+  before: string[],
+  after: string[],
+): LogPlace {
+  const outerIndent = indentAt(document, start);
   return {
     kind: 'rewrite',
-    line: lineOf(body.start) + 1 + index,
+    line:
+      document.positionAt(start).line +
+      ['', ...before].join('\n').split('\n').length,
     indent,
-    start: body.start,
-    end: body.end,
+    start,
+    end,
     textWith: (log) =>
-      ['{', ...lines.slice(0, index), log, ...lines.slice(index)].join('\n') +
-      `\n${outerIndent}}`,
+      ['{', ...before, log, ...after].join('\n') + `\n${outerIndent}}`,
   };
 }

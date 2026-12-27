@@ -4,6 +4,7 @@
  */
 
 import { readableCode, readModernPhp } from './modernPhp';
+import { mendPlaces } from './mendPlaces';
 import type { Program } from './types';
 
 /**
@@ -53,10 +54,15 @@ export function parseCode(sourceCode: string, phpParser: unknown): Program {
     });
 
   try {
-    return createParser().parseCode(sourceCode) as Program;
+    const ast = createParser().parseCode(sourceCode) as Program;
+    mendPlaces(ast, sourceCode);
+    return ast;
   } catch (error) {
     const modern = tryModernPhp(createParser(), sourceCode);
-    if (modern) return modern;
+    if (modern) {
+      mendPlaces(modern, sourceCode);
+      return modern;
+    }
     // The first error is the one to show
     throw new Error(
       `PHP parsing failed: ${error instanceof Error ? error.message : String(error)}`,

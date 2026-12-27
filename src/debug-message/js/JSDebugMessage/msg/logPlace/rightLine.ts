@@ -1,28 +1,27 @@
 import {
+  isInStatementHead,
   nodesAround,
   statementEnd,
   statementHeads,
   walk,
   type AcornNode,
 } from '../acorn-utils';
+import { alwaysLeaves, canLeave } from './leaves';
+import { isReactive } from './reactiveStatement';
 import { innermostFunction, ownerOfThis, resolve } from './scope';
 import {
   bodyUnder,
   covers,
   headWithValue,
   isBodyWithoutBraces,
+  isWrittenInTest,
+  statementInBlock,
   statementsOf,
 } from './surroundings';
 import { endsInComment, offsetOfLine } from './text';
 import type { LoggedSelection } from './types';
+import { writeBefore } from './writeBefore';
 import { writeOf } from './writes';
-
-const LEAVING_TYPES = new Set([
-  'ReturnStatement',
-  'ThrowStatement',
-  'BreakStatement',
-  'ContinueStatement',
-]);
 
 /** The nodes a log at `offset` would be in, outermost first. */
 function nodesAt({ ast, code }: LoggedSelection, offset: number): AcornNode[] {
@@ -41,23 +40,6 @@ function caseBefore(node: AcornNode, offset: number): AcornNode | undefined {
   return node.type === 'SwitchStatement'
     ? cases?.filter(({ start }) => start < offset).pop()
     : undefined;
-}
-
-/** Whether the code never goes on after the statement. */
-export function alwaysLeaves(statement: AcornNode): boolean {
-  if (LEAVING_TYPES.has(statement.type)) return true;
-  const { consequent, alternate, body } = statement as AcornNode & {
-    consequent?: AcornNode;
-    alternate?: AcornNode | null;
-    body?: AcornNode[];
-  };
-  if (statement.type === 'BlockStatement') return !!body?.some(alwaysLeaves);
-  return (
-    statement.type === 'IfStatement' &&
-    !!alternate &&
-    alwaysLeaves(consequent!) &&
-    alwaysLeaves(alternate)
-  );
 }
 
 /** Whether a statement can be written there, and stays out of the way of others. */
@@ -100,7 +82,7 @@ function hasSameVariables(
   path: AcornNode[],
   offset: number,
 ): boolean {
-  const { ast, code, names, nodes } = selection;
+  const { ast, code, names, nodes, start } = selection;
   return names.every((name) => {
     const { id, declaration } = resolve(nodes, name) ?? {};
     if (resolve(path, name)?.id !== id) return false;
@@ -108,12 +90,21 @@ function hasSameVariables(
 
     const around = nodesAround(ast, declaration.start, declaration.end);
     const parent = around[around.lastIndexOf(declaration) - 1];
-    if (parent && bodyUnder(parent) && path.includes(parent)) return true;
+    if (parent && bodyUnder(parent)) {
+      // Once the loop is over, its variable has the last value
+      if (path.includes(parent)) return true;
+      if (nodes.includes(parent)) return false;
+    }
     const isVar = (declaration as { kind?: string }).kind === 'var';
-    if (isVar && !nodes.includes(declaration)) return true;
+    const isAbove = statementEnd(declaration, code) <= start;
+    const isUnder = isVar && !isAbove && !nodes.includes(declaration);
     return (
       innermostFunction(around) !== innermostFunction(path) ||
       statementEnd(declaration, code) <= offset ||
+      // The code reads it before its value, in the same function
+      (isUnder && innermostFunction(nodes) === innermostFunction(path)) ||
+      // Svelte runs it once the whole script did
+      isReactive(selection) ||
       // The log is in a function of the value, as the selection is
       path.includes(declaration)
     );
@@ -127,6 +118,7 @@ function isLeftBefore(
   offset: number,
 ): boolean {
   const logged = innermostFunction(path);
+  const selected = nodes[nodes.length - 1];
   const inFunction = nodes.slice(logged ? nodes.indexOf(logged) + 1 : 0);
   const inner = innermostFunction(inFunction);
   const reached = inner
@@ -142,7 +134,10 @@ function isLeftBefore(
         ? [statement]
         : [];
     return following.some(
-      (node) => statementEnd(node, code) <= offset && alwaysLeaves(node),
+      (node) =>
+        statementEnd(node, code) <= offset &&
+        (alwaysLeaves(node) ||
+          (isInStatementHead(node, selected) && canLeave(node))),
     );
   });
 }
@@ -157,6 +152,55 @@ function isWritten(
   if (!write || statementHeads(write)) return true;
   const writer = innermostFunction(nodes.slice(0, nodes.indexOf(write)));
   return write.end <= offset && (!writer || path.includes(writer));
+}
+
+/**
+ * The statement of the selection in the block the log is in, after the ones of
+ * the block between the log and it.
+ */
+function statementsAfterLog(
+  { nodes, code }: LoggedSelection,
+  path: AcornNode[],
+  offset: number,
+): AcornNode[] {
+  const shared = nodes.filter((node) => statementsOf(node)).reverse();
+  const block = shared.find((node) => path.includes(node));
+  const statement = block
+    ? nodes[nodes.indexOf(block) + 1]
+    : statementInBlock(nodes);
+  const between = (block && statementsOf(block)) ?? [];
+  return [
+    ...between.filter(
+      (node) =>
+        statementEnd(node, code) > offset && node.start < statement!.start,
+    ),
+    ...(statement ? [statement] : []),
+  ];
+}
+
+/**
+ * Whether the log misses a write that runs before the selection, in the same
+ * statement or in one in front of it on the line: `this.next()` in
+ * `(token = this.next()) && token.type`.
+ */
+function missesWriteBefore(
+  selection: LoggedSelection,
+  path: AcornNode[],
+  offset: number,
+): boolean {
+  const { nodes, code } = selection;
+  const statements = statementsAfterLog(selection, path, offset).reverse();
+  const statement = statements.find((it) => writeBefore(it, nodes, code));
+  const write = statement && writeBefore(statement, nodes, code);
+  if (!write) return false;
+  // Past the end of the loop that writes it, the value is another one
+  const loop = nodes.find(
+    (node) =>
+      covers(statement, node) &&
+      node.type !== 'IfStatement' &&
+      statementHeads(node)?.some((head) => covers(head, write)),
+  );
+  return offset < write.end || (loop !== undefined && loop.end <= offset);
 }
 
 /**
@@ -176,6 +220,7 @@ export function isRightLine(selection: LoggedSelection, line: number): boolean {
 
   const head = headWithValue(selection);
   if (head && bodyUnder(head) !== container) return false;
+  if (head && isWrittenInTest(selection, head)) return false;
   if (head?.type === 'DoWhileStatement') {
     const last = statementsOf(container)?.slice(-1)[0];
     const isLast = !last || statementEnd(last, code) <= offset;
@@ -187,6 +232,7 @@ export function isRightLine(selection: LoggedSelection, line: number): boolean {
     hasSameVariables(selection, path, offset) &&
     (!readsThis || ownerOfThis(nodes) === ownerOfThis(path)) &&
     isWritten(selection, path, offset) &&
+    !missesWriteBefore(selection, path, offset) &&
     !isLeftBefore(selection, path, offset)
   );
 }

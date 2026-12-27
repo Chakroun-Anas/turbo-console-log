@@ -1,6 +1,7 @@
 import type { TextDocument } from 'vscode';
 import {
   isBlockStatement,
+  nodesAround,
   selectionStart,
   type AcornNode,
   type ArrowFunctionExpression,
@@ -41,13 +42,14 @@ export function transformationPlace(
       : placeOnBraceLine(document, target.body, tabSize);
   }
   const start = selectionStart(document, line, selectedVar, selectionColumn);
+  const end = (start ?? 0) + selectedVar.length;
   return placeInArrow(
     document,
     target as ArrowFunctionExpression,
     tabSize,
     start === undefined
       ? undefined
-      : { start, end: start + selectedVar.length },
+      : { nodes: nodesAround(ast, start, end), start, end },
   );
 }
 

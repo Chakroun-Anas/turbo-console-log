@@ -1,11 +1,11 @@
-import { parser } from '@lezer/python';
 import {
   childrenOf,
-  descendants,
   namesIn,
   parameterNames,
+  readNames,
 } from '../oneLineBlock/boundNames';
 import { selectedNode, type Selection } from '../oneLineBlock/oneLineBlock';
+import { createdNames } from '../walrus/createdNames';
 import type { PythonProgram, SyntaxNode } from '../python-parser-utils/types';
 
 type Expression = 'comprehension' | 'lambda';
@@ -26,7 +26,7 @@ function bindingOf(node: SyntaxNode): Binding | null {
       .flatMap(childrenOf);
     return {
       expression: 'lambda',
-      names: parameterNames(parameters),
+      names: [...parameterNames(parameters), ...children.flatMap(createdNames)],
       readBefore: parameters.filter(
         (_, index) => parameters[index - 1]?.type.name === 'AssignOp',
       ),
@@ -45,7 +45,7 @@ function bindingOf(node: SyntaxNode): Binding | null {
   const firstIn = children.findIndex(({ type }) => type.name === 'in');
   return {
     expression: 'comprehension',
-    names: targets.flatMap(namesIn),
+    names: [...targets.flatMap(namesIn), ...children.flatMap(createdNames)],
     readBefore: children.slice(firstIn + 1, firstIn + 2),
   };
 }
@@ -61,9 +61,7 @@ export function expressionThatBinds(
   selection: Selection,
 ): Expression | null {
   const { expression } = selection;
-  const read = descendants(parser.parse(expression).topNode)
-    .filter(({ type }) => type.name === 'VariableName')
-    .map(({ from, to }) => expression.slice(from, to));
+  const read = readNames(expression);
 
   const node = selectedNode(program, selection);
   for (let parent = node?.parent; node && parent; parent = parent.parent) {

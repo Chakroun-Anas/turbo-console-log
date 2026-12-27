@@ -146,9 +146,24 @@ function bindingsIn(node: AcornNode): Binding[] {
   }
 }
 
+/**
+ * Whether the last of `nodes` is in the decorator of a parameter of the function
+ * at `index`: it runs with the class, and does not read the parameters.
+ */
+export function isDecoratingParameterOf(
+  nodes: AcornNode[],
+  index: number,
+): boolean {
+  if (!isFunction(nodes[index])) return false;
+  const inFunction = nodes.slice(index + 1);
+  const decorator = inFunction.findIndex(({ type }) => type === 'Decorator');
+  return decorator !== -1 && !inFunction.slice(0, decorator).some(isFunction);
+}
+
 /** What `name` is in the last of `nodes`. Undefined for a global. */
 export function resolve(nodes: AcornNode[], name: string): Binding | undefined {
   for (let index = nodes.length - 1; index >= 0; index--) {
+    if (isDecoratingParameterOf(nodes, index)) continue;
     const found = bindingsIn(nodes[index]).find(({ id }) => id.name === name);
     if (found) return found;
   }
@@ -174,7 +189,7 @@ export function variablesRead(expression: AcornNode): string[] {
       const isName =
         (key === 'property' && node.type === 'MemberExpression') ||
         (key === 'key' && node.type !== 'PrivateIdentifier');
-      if ((isName && !computed) || key === 'loc') continue;
+      if ((isName && !computed) || key === 'loc' || key === 'parent') continue;
       for (const child of Array.isArray(value) ? value : [value]) {
         if (child && typeof child === 'object' && 'type' in child) {
           visit(child as AcornNode, inner);

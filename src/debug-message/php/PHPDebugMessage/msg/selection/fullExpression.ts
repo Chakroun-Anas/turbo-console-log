@@ -1,5 +1,6 @@
 import type { PHPNode } from '../php-parser-utils/types';
 import {
+  childNodes,
   isCallOf,
   isLookup,
   nodesOnLine,
@@ -18,11 +19,15 @@ const READ_KINDS = new Set([
   'parentreference',
 ]);
 
-/** Whether running the expression again only reads values: no call in it. */
-function onlyReads(node: PHPNode): boolean {
-  return isLookup(node)
-    ? onlyReads(node.what) && onlyReads(node.offset)
-    : READ_KINDS.has(node.kind);
+/** Whether running the expression again only reads values: no call in it, nor `$a[]`. */
+export function onlyReads(node: PHPNode | false): boolean {
+  if (!node) return false;
+  if (isLookup(node)) return onlyReads(node.what) && onlyReads(node.offset);
+  // `$types[$index - 1]`, `$a[-1]`, `$a->{'b-c'}`
+  if (['bin', 'unary', 'encapsedpart'].includes(node.kind)) {
+    return childNodes(node).every(onlyReads);
+  }
+  return READ_KINDS.has(node.kind);
 }
 
 /** Whether `name` can only be read through what is written in front of it. */
@@ -42,9 +47,10 @@ export function fullExpression(
   ast: PHPNode,
   source: string,
   line: number,
-  selectedVar: string,
+  selection: string,
   column?: number,
 ): string {
+  const selectedVar = selection.replace(/\s*;\s*$/, '');
   if (!/^\$?\w+$/.test(selectedVar)) return selectedVar;
 
   const isVariable = selectedVar.startsWith('$');

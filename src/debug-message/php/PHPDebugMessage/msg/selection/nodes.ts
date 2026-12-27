@@ -59,7 +59,12 @@ export function covers(node: PHPNode, line: number): boolean {
 export function nodesOnLine(ast: PHPNode, line: number): PlacedNode[] {
   const placed: PlacedNode[] = [];
   const visit = (node: PHPNode, ancestors: PHPNode[]): void => {
-    if (node.loc && !covers(node, line)) return;
+    if (node.loc && !covers(node, line)) {
+      // The attributes of a class or of a method are written above it
+      const { attrGroups } = node as { attrGroups?: PHPNode[] };
+      attrGroups?.forEach((group) => visit(group, [...ancestors, node]));
+      return;
+    }
     if (node.loc) placed.push({ node, ancestors });
     childNodes(node).forEach((child) => visit(child, [...ancestors, node]));
   };

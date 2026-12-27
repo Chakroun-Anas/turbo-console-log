@@ -136,4 +136,17 @@ if (!user) {
 
 <h1>Hello {user.name}</h1>`,
   ),
+  insertedLog(
+    'an object with async methods named like words of TypeScript',
+    '.ts',
+    `const «timeout» = 100;
+>>console.log("🚀 ~ timeout:", timeout)
+const route = {
+  async assert(request: Request) {},
+  async *type() {},
+  async declare() {},
+  get module() { return 1; },
+  async: true,
+};`,
+  ),
 ];

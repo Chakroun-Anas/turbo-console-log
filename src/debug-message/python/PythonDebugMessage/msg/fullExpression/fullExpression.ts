@@ -1,5 +1,6 @@
 import type { PythonProgram, SyntaxNode } from '../python-parser-utils/types';
 import { lineToOffset } from '../python-parser-utils/walk';
+import { isWalrus } from '../oneLineBlock/boundNames';
 import { isMemberExpression } from '../python-parser-utils/guards';
 
 const READ_KINDS = new Set([
@@ -10,22 +11,55 @@ const READ_KINDS = new Set([
   '.',
   '[',
   ']',
+  'Comment',
 ]);
 
 /** Whether running the expression again only reads values: no call in it. */
 function onlyReads(node: SyntaxNode): boolean {
-  if (!isMemberExpression(node)) return READ_KINDS.has(node.type.name);
+  const isChain =
+    isMemberExpression(node) || node.type.name === 'AttributePattern';
+  if (!isChain) return READ_KINDS.has(node.type.name);
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (!onlyReads(child)) return false;
   }
   return true;
 }
 
+/** The parts of `node` that are code, in order: no comment, no backslash. */
+function codeParts(node: SyntaxNode): SyntaxNode[] {
+  if (node.type.name === 'Comment') return [];
+  if (!node.firstChild || node.type.name === 'String') return [node];
+  const parts: SyntaxNode[] = [];
+  for (
+    let child: SyntaxNode | null = node.firstChild;
+    child;
+    child = child.nextSibling
+  ) {
+    parts.push(...codeParts(child));
+  }
+  return parts;
+}
+
+/** The code of `node` up to `end`, on one line. */
+function onOneLine(node: SyntaxNode, source: string, end: number): string {
+  const parts = codeParts(node).filter(({ to }) => to <= end);
+  return parts
+    .map((part, index) => {
+      const code = source.slice(part.from, part.to);
+      if (index === 0) return code;
+      const between = source.slice(parts[index - 1].to, part.from);
+      return between.includes('\n') ? code : between + code;
+    })
+    .join('');
+}
+
 /** The `name` of `send(name=value)`: not a variable of this code. */
 function isArgumentName(node: SyntaxNode): boolean {
+  const next = node.nextSibling;
   return (
     node.parent?.type.name === 'ArgList' &&
-    node.nextSibling?.type.name === 'AssignOp'
+    next?.type.name === 'AssignOp' &&
+    !isWalrus(next)
   );
 }
 
@@ -87,5 +121,5 @@ export function fullExpression(
     owner.parent.firstChild?.from === owner.from &&
     owner.parent.firstChild?.to === owner.to;
   if (isCalled || !onlyReads(owner)) return selectedVar;
-  return source.slice(owner.from, property.to).replace(/\s*\n\s*/g, '');
+  return onOneLine(owner, source, property.to);
 }

@@ -2,12 +2,13 @@ import { TextDocument } from 'vscode';
 import { nodesAround, selectionStart, type AcornNode } from '../acorn-utils';
 import { variablesRead } from './scope';
 import type { LoggedSelection } from './types';
+import { readsThis, variablesInPath } from './variablesIn';
 
 const withoutSpaces = (text: string): string => text.replace(/\s+/g, '');
 
 /** Types of code that has a value, whatever is around them. */
 const RUNS =
-  /^TS(AsExpression|Satisfies|NonNull|TypeAssertion|Module|Enum|ParameterProperty|ExportAssignment|ImportEquals|InstantiationExpression|ExpressionWith)/;
+  /^TS(AsExpression|Satisfies|NonNull|TypeAssertion|Module|Enum|ParameterProperty|ExportAssignment|ImportEquals|InstantiationExpression)/;
 
 /**
  * Whether the selection is in a type or in a function without a body: nothing
@@ -15,6 +16,19 @@ const RUNS =
  */
 export function isInType({ nodes }: LoggedSelection): boolean {
   return nodes.some(({ type }) => /^TS/.test(type) && !RUNS.test(type));
+}
+
+/**
+ * Whether the selection can only be a type: `Node` in `vscode.Node`, or what a
+ * class implements.
+ */
+export function isOnlyType({ nodes }: LoggedSelection): boolean {
+  const [parent, selected] = nodes.slice(-2);
+  const { right } = parent as { right?: AcornNode };
+  return (
+    (parent.type === 'TSQualifiedName' && right === selected) ||
+    nodes.some(({ type }) => type === 'TSExpressionWithTypeArguments')
+  );
 }
 
 /** The node written as `expression` in the code around the selection. */
@@ -48,12 +62,7 @@ export function loggedSelection(
 
   const code = document.getText();
   const logged = loggedNode({ nodes, code }, expression);
-  const [firstName] = expression.match(/^[\p{L}_$][\p{L}\p{N}_$]*/u) ?? [];
-  const names = logged
-    ? variablesRead(logged)
-    : firstName && firstName !== 'this'
-      ? [firstName]
-      : [];
+  const names = logged ? variablesRead(logged) : variablesInPath(expression);
   return {
     ast,
     document,
@@ -62,6 +71,6 @@ export function loggedSelection(
     end,
     nodes,
     names,
-    readsThis: /\bthis\b/.test(expression) && !/^["'`]/.test(expression),
+    readsThis: readsThis(expression),
   };
 }

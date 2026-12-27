@@ -22,6 +22,7 @@ import { classFieldLog } from './classField';
 import {
   guardedExpression,
   isInType,
+  isOnlyType,
   isRightLine,
   joinsNextCode,
   lineAboveToolComment,
@@ -31,7 +32,7 @@ import {
   rightPlace,
   type LogPlace,
 } from './logPlace';
-import { parseCode } from './acorn-utils';
+import { parseCode, selectionStart } from './acorn-utils';
 
 /**
  * Main function to generate and insert debugging messages into the document.
@@ -75,6 +76,12 @@ export function msg(
     return;
   }
 
+  const selectionOffset = selectionStart(
+    document,
+    lineOfSelectedVar,
+    selectedVar,
+    selectionColumn,
+  );
   const needsSemicolon = (place: LogPlace): boolean =>
     extensionProperties.addSemicolonInTheEnd ||
     joinsNextCode(codeAfter(place, code));
@@ -98,6 +105,7 @@ export function msg(
         place.line,
         omit(settings, ['wrapLogMessage', 'insertEmptyLineAfterLogMessage']),
         logFunction,
+        selectionOffset,
       ),
       place.indent,
       logFunction,
@@ -137,8 +145,15 @@ export function msg(
     selectionColumn,
   );
   if (fieldLog) {
-    if ('reason' in fieldLog) sayWhyNoLog(fieldLog.reason);
-    else insertAt(fieldLog.expression, fieldLog.place);
+    if ('reason' in fieldLog) {
+      sayWhyNoLog(fieldLog.reason);
+      return;
+    }
+    const { place } = fieldLog;
+    if (place.kind === 'line') {
+      place.line = lineAboveToolComment(code, place.line);
+    }
+    insertAt(fieldLog.expression, place);
     return;
   }
 
@@ -160,6 +175,10 @@ export function msg(
     expression,
     selectionColumn,
   );
+  if (selection && isOnlyType(selection)) {
+    sayWhyNoLog(`${selectedVar} is a type, it has no value to log.`);
+    return;
+  }
   const guardedAt = (place: LogPlace): string =>
     selection
       ? guardedExpression(selection, expression, rangeOf(place, code))

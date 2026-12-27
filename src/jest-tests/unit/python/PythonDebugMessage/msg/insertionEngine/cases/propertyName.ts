@@ -108,6 +108,72 @@ const propertyNameCases: PythonInsertionCase[] = [
     logLine: 2,
     log: 'print("🚀 ~ user.name:", user.name)',
   },
+  {
+    name: 'a property on the line after a backslash is logged with its object',
+    code: `def check(client):
+    client.blob \\
+        .upload.assert_called(1)`,
+    line: 3,
+    selectedVar: 'upload',
+    logLine: 4,
+    log: '    print("🚀 ~ check ~ client.blob.upload:", client.blob.upload)',
+  },
+  {
+    name: 'a property two backslashes under its object',
+    code: `name = user \\
+    .profile \\
+    .first_name`,
+    line: 3,
+    selectedVar: 'first_name',
+    logLine: 4,
+    log: 'print("🚀 ~ user.profile.first_name:", user.profile.first_name)',
+  },
+  {
+    name: 'a property on the line after a comment is logged without the comment',
+    code: `name = (
+    user.profile  # loaded before
+    .first_name
+)`,
+    line: 3,
+    selectedVar: 'first_name',
+    logLine: 5,
+    log: 'print("🚀 ~ user.profile.first_name:", user.profile.first_name)',
+  },
+  {
+    name: 'a property after a key that has a # in it',
+    code: `name = (
+    colors["#fff"]
+    .label
+)`,
+    line: 3,
+    selectedVar: 'label',
+    logLine: 5,
+    log: `print('🚀 ~ colors["#fff"].label:', colors["#fff"].label)`,
+  },
+  {
+    name: 'a property on another line of a return is logged above the return',
+    code: `def first_name(user):
+    return user.profile \\
+        .first_name`,
+    line: 3,
+    selectedVar: 'first_name',
+    logLine: 2,
+    log: '    print("🚀 ~ first_name ~ user.profile.first_name:", user.profile.first_name)',
+  },
+  {
+    name: 'a property on another line of a return between parentheses',
+    code: `def first_name(user):
+    return (
+        user.
+        profile  # loaded before
+
+        .first_name.strip()
+    )`,
+    line: 6,
+    selectedVar: 'first_name',
+    logLine: 2,
+    log: '    print("🚀 ~ first_name ~ user.profile.first_name:", user.profile.first_name)',
+  },
 ];
 
 export default propertyNameCases;

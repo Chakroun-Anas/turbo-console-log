@@ -21,27 +21,53 @@ export function placeInBraces(
   const outerIndent = indentAt(document, owner.start);
   const indent = outerIndent + indentUnit(document, outerIndent, tabSize);
 
+  const moved = moveLines(sourceCode, body, body.start, body.end, indent);
+  const code = indent + moved;
+  return side === 'before'
+    ? braces(document, owner, body, indent, undefined, code)
+    : braces(document, owner, body, indent, code, undefined);
+}
+
+/**
+ * The braces around `body`, with the log between the code before it and the code
+ * after it. The comments above the body stay above its code.
+ */
+export function braces(
+  document: TextDocument,
+  owner: AcornNode,
+  body: AcornNode,
+  indent: string,
+  before: string | undefined,
+  after: string | undefined,
+): LogPlace {
+  const sourceCode = document.getText();
   const start = headEnd(sourceCode, owner, body);
   // The comments between the head and the body
   const [besideHead, ...comments] = sourceCode
     .slice(start, body.start)
     .split('\n')
     .map((line) => line.trim());
-  const moved = moveLines(sourceCode, body, body.start, body.end, indent);
   const above = comments.filter(Boolean).map((line) => indent + line);
-  const code = [...above, indent + moved].join('\n');
   const opening = besideHead ? `{ ${besideHead}` : '{';
-  const linesBefore = side === 'before' ? 1 : code.split('\n').length + 1;
+  const first = before === undefined ? [] : [...above, before];
+  const last =
+    after === undefined
+      ? []
+      : before === undefined
+        ? [...above, after]
+        : [after];
   return {
     kind: 'rewrite',
-    line: document.positionAt(start).line + linesBefore,
+    line:
+      document.positionAt(start).line +
+      ['', ...first].join('\n').split('\n').length,
     indent,
     start,
     end: body.end,
     textWith: (log) =>
       ` ${opening}\n` +
-      (side === 'before' ? `${log}\n${code}` : `${code}\n${log}`) +
-      `\n${outerIndent}}`,
+      [...first, log, ...last].join('\n') +
+      `\n${indentAt(document, owner.start)}}`,
   };
 }
 

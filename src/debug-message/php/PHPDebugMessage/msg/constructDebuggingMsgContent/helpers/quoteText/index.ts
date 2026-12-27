@@ -1,1 +1,1 @@
-export { quoteText } from './quoteText';
+export { keepBackslashes, quoteText } from './quoteText';

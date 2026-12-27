@@ -1,4 +1,4 @@
-import { withLog, type InsertedFileCase } from './types';
+import { insertedLog, withLog, type InsertedFileCase } from './types';
 
 const updateForm = `export function updateForm(form: Form, target: Target) {
   const { name, value } = target;
@@ -99,4 +99,39 @@ export const objectKeyCases: InsertedFileCase[] = [
       '  console.log("🚀 ~ toVideo ~ row.label:", row.label)',
     ),
   },
+  insertedLog(
+    'a key whose value is a call is logged as this call',
+    '.ts',
+    `function open() {
+>>  console.log("🚀 ~ open ~ t('Hello'):", t('Hello'))
+  dialog.show({ «title»: t('Hello') });
+}`,
+  ),
+  insertedLog(
+    'a key whose value is a new object is logged as this object',
+    '.ts',
+    `function open() {
+>>  console.log("🚀 ~ open ~ new Date(start):", new Date(start))
+  return { «from»: new Date(start), to: new Date(end) };
+}`,
+  ),
+  insertedLog(
+    'a key whose value changes a variable is not read twice',
+    '.ts',
+    `function open() {
+>>  console.log(\`🚀 ~ open ~ "id":\`, "id")
+  return { «id»: count++ };
+}`,
+  ),
+  insertedLog(
+    'a key in the call a class field holds is logged as its own call',
+    '.ts',
+    `class Login {
+  form = new FormGroup({ «name»: new FormControl('') });
+  constructor() {
+>>    console.log("🚀 ~ Login ~ new FormControl(''):", new FormControl(''))
+    this.open();
+  }
+}`,
+  ),
 ];

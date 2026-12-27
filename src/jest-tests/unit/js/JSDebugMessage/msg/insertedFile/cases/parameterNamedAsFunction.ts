@@ -67,7 +67,7 @@ done();`),
     expected: `const format = (format) => {
   return format.trim();
 };
-console.log("🚀 ~ format ~ format:", format)
+console.log("🚀 ~ format:", format)
 done();`,
   },
 ];

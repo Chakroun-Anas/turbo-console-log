@@ -338,4 +338,72 @@ for («row» of rows) {
   use(row);
 }`,
   ),
+  insertedLog(
+    'a variable counted earlier on the line of a block is logged after it',
+    '.ts',
+    `function parse(text: string) {
+  let depth = 0;
+  for (const char of text) {
+    if (char === '}') { depth--; if («depth» === 0) { stop(); } }
+>>    console.log("🚀 ~ parse ~ depth:", depth)
+  }
+}`,
+  ),
+  {
+    name: 'a variable counted earlier on a line that leaves is logged in between',
+    fileExtension: '.ts',
+    ...selectionIn(`function parse(text: string) {
+  let depth = 0;
+  for (const char of text) {
+    if (char === '}') { depth--; if («depth» === 0) { return stop(); } }
+  }
+}`),
+    expected: `function parse(text: string) {
+  let depth = 0;
+  for (const char of text) {
+    if (char === '}') {
+      depth--;
+      console.log("🚀 ~ parse ~ depth:", depth)
+      if (depth === 0) { return stop(); }
+    }
+  }
+}`,
+  },
+  {
+    name: 'a variable the head of a loop changes is logged in the loop',
+    fileExtension: '.js',
+    ...selectionIn(`function left(el) {
+  var total = el.offset;
+  while ((el = el.parent) != null) { total += «el».offset; }
+  return total;
+}`),
+    expected: `function left(el) {
+  var total = el.offset;
+  while ((el = el.parent) != null) {
+    total += el.offset;
+    console.log("🚀 ~ left ~ el:", el)
+  }
+  return total;
+}`,
+  },
+  insertedLog(
+    'a variable of a reactive statement declared under it',
+    '.svelte',
+    `<script>
+  $: fullWidth = «isLarge»;
+>>  $: console.log("🚀 ~ isLarge:", isLarge)
+  let isLarge = false;
+</script>`,
+  ),
+  insertedLog(
+    'a call in a reactive statement over several lines',
+    '.svelte',
+    `<script>
+>>  $: console.log("🚀 ~ isImage(path):", isImage(path))
+  $: preview = «isImage(path)»
+    ? 'large'
+    : 'small';
+  const isImage = (path) => path.endsWith('.png');
+</script>`,
+  ),
 ];

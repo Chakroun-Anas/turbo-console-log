@@ -29,7 +29,8 @@ function contains(outer: AcornNode, inner: AcornNode): boolean {
 }
 
 /**
- * The innermost statement (see `STATEMENT_TYPES`) whose range contains `node`.
+ * The innermost statement (see `STATEMENT_TYPES`), or class, whose range
+ * contains `node`.
  */
 export function findEnclosingStatement(
   ast: AcornNode,
@@ -44,7 +45,12 @@ export function findEnclosingStatement(
       const { alternate } = candidate as IfStatementNode;
       if (alternate?.type === 'IfStatement') elseIfs.add(alternate);
     }
-    if (STATEMENT_TYPES.has(candidate.type)) innermost = candidate;
+    if (
+      STATEMENT_TYPES.has(candidate.type) ||
+      candidate.type === 'ClassDeclaration'
+    ) {
+      innermost = candidate;
+    }
   });
 
   return innermost
@@ -143,9 +149,22 @@ export function statementLines(
  * in front of the next one (`;[a, b] = [b, a]`).
  */
 export function statementEnd(statement: AcornNode, code: string): number {
+  if (endsWithEmptyBody(statement)) return statement.end;
   const text = code.slice(statement.start, statement.end);
   const semicolon = text.match(/\s*\n\s*;$/);
   return statement.end - (semicolon?.[0].length ?? 0);
+}
+
+/** Whether the last `;` is what a loop or an `if` runs: `while (next())\n  ;`. */
+function endsWithEmptyBody(statement: AcornNode): boolean {
+  const { body, consequent, alternate } = statement as AcornNode & {
+    body?: AcornNode;
+    consequent?: AcornNode;
+    alternate?: AcornNode | null;
+  };
+  const last = alternate ?? consequent ?? body;
+  if (!last || Array.isArray(last)) return false;
+  return last.type === 'EmptyStatement' || endsWithEmptyBody(last);
 }
 
 /**

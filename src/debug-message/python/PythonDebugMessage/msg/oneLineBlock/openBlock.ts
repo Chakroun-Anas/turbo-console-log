@@ -28,17 +28,26 @@ function indentUnit(program: PythonProgram, tabSize: number): string {
   return unitIn(program.tree.topNode) ?? ' '.repeat(tabSize);
 }
 
+/** The text of the statements, one item for each part of a `return` cut in two. */
+function textsOf({ statements, split }: BlockToOpen, source: string): string[] {
+  return statements.flatMap(({ from, to }) =>
+    from === split?.statement.from
+      ? [split.before, split.after]
+      : [source.slice(from, to)],
+  );
+}
+
 /** The line of the log in the code `openBlock` writes (0-based). */
 export function openedLogLine(
   program: PythonProgram,
   source: string,
-  { body, statements, statementsBefore }: BlockToOpen,
+  block: BlockToOpen,
 ): number {
-  return statements
-    .slice(0, statementsBefore)
+  return textsOf(block, source)
+    .slice(0, block.statementsBefore)
     .reduce(
-      (line, { from, to }) => line + source.slice(from, to).split('\n').length,
-      offsetToLine(program, body.from) + 1,
+      (line, text) => line + text.split('\n').length,
+      offsetToLine(program, block.body.from) + 1,
     );
 }
 
@@ -47,10 +56,11 @@ export function openBlock(
   textEditor: TextEditorEdit,
   document: TextDocument,
   program: PythonProgram,
-  { body, statements, statementsBefore }: BlockToOpen,
+  block: BlockToOpen,
   debuggingMsg: string,
   tabSize: number,
 ): void {
+  const { body, statements, statementsBefore } = block;
   const source = document.getText();
   const last = statements[statements.length - 1];
   const lastLine = document.lineAt(document.positionAt(last.to).line).text;
@@ -59,7 +69,7 @@ export function openBlock(
   const afterLast = lastLine.slice(lastColumn);
   const comment = afterLast.replace(/^\s*;/, '').trimEnd();
 
-  const lines = statements.map(({ from, to }) => source.slice(from, to));
+  const lines = [...textsOf(block, source)];
   lines[lines.length - 1] += comment;
   const logLines = debuggingMsg
     .trim()

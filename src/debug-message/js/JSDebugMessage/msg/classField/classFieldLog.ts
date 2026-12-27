@@ -11,7 +11,13 @@ import {
   parentCall,
   placeInNewConstructor,
 } from './constructorPlace';
-import { placeInBlock } from '../logPlace';
+import {
+  namesWrittenIn,
+  placeInBlock,
+  readsThis,
+  variablesInPath,
+  withoutTexts,
+} from '../logPlace';
 import { fieldSelection } from './fieldSelection';
 import { loggedExpression } from './loggedExpression';
 import type { ClassFieldLog, FieldSelection } from './types';
@@ -24,7 +30,8 @@ const TYPE_NODE = /^TS(?!AsExpression|Satisfies|NonNull|TypeAssertion)/;
  * - in the constructor for what belongs to an object (`this.http`), created
  *   when the class has none and no parent to call;
  * - after the class for a static field (`Player.count`);
- * - before the class for a variable from outside of it.
+ * - before the class for a variable from outside of it, unless the field
+ *   changes it.
  * Undefined when the selection is not in a field, or in a function of it.
  */
 export function classFieldLog(
@@ -58,10 +65,13 @@ export function classFieldLog(
     selectedVar,
     selectionColumn,
   );
-  const [name] = expression.match(/^[\p{L}_$][\p{L}\p{N}_$]*/u) ?? [];
+  const written = field.value ? namesWrittenIn(field.value) : [];
   const isFromOutside =
-    !/\b(this|super)\b|\(/.test(expression) &&
-    !(name && existsAfterClassOnly(selection, name));
+    !readsThis(expression) &&
+    !withoutTexts(expression).includes('(') &&
+    !variablesInPath(expression).some(
+      (name) => existsAfterClassOnly(selection, name) || written.includes(name),
+    );
   if (isFromOutside) {
     const place = lineAroundClass(selection, ast, document, 'before');
     if (place) return { expression, place };
@@ -85,7 +95,7 @@ function logAfterClass(
   document: TextDocument,
   expression: string,
 ): ClassFieldLog {
-  if (/\.#/.test(expression)) {
+  if (/\.#|(?<![\w$.])super(?![\w$])/.test(withoutTexts(expression))) {
     return { reason: `${expression} can only be read inside of its class.` };
   }
   const name = className(selection);
@@ -100,16 +110,21 @@ function logAfterClass(
   const hidden = selection.classNode.body.body
     .filter((member) => isHidden(member as { accessibility?: string }))
     .map((member) => (member as { key?: { name?: string } }).key?.name);
+  const readClass = new RegExp(
+    `(?<![\\w$.])(?:this|${name.replace(/\$/g, '\\$')})(?![\\w$])(?:\\.([\\w$]+))?`,
+    'g',
+  );
+  // The words of a text stay as they are
+  const reads = [...withoutTexts(expression).matchAll(readClass)].reverse();
   return {
-    expression: expression.replace(
-      /\bthis\b(?:\.([\w$]+))?/g,
-      (_match, member?: string) => {
-        if (!member) return name;
-        return hidden.includes(member)
+    expression: reads.reduce((text, { 0: read, 1: member, index }) => {
+      const access = !member
+        ? name
+        : hidden.includes(member)
           ? `${name}['${member}']`
           : `${name}.${member}`;
-      },
-    ),
+      return text.slice(0, index) + access + text.slice(index! + read.length);
+    }, expression),
     place,
   };
 }

@@ -3,8 +3,13 @@ import {
   statementHeads,
   type AcornNode,
 } from '../acorn-utils';
-import { innermostFunction, isFunction } from './scope';
+import {
+  innermostFunction,
+  isDecoratingParameterOf,
+  isFunction,
+} from './scope';
 import type { LoggedSelection } from './types';
+import { writeSeen } from './writeBefore';
 import { namesWrittenIn } from './writes';
 
 type Parts = AcornNode & {
@@ -34,6 +39,16 @@ export function statementsOf(node: AcornNode): AcornNode[] | undefined {
     default:
       return undefined;
   }
+}
+
+/** The statement around the selection in a block: the whole of an `else if` chain. */
+export function statementInBlock(nodes: AcornNode[]): AcornNode | undefined {
+  for (let index = nodes.length - 1; index > 0; index--) {
+    if (statementsOf(nodes[index - 1])?.includes(nodes[index])) {
+      return nodes[index];
+    }
+  }
+  return undefined;
 }
 
 /** The code a loop or an `if` runs when its head says so. */
@@ -66,6 +81,7 @@ export function ownerOfParameter({
   for (let index = nodes.length - 1; index > 0; index--) {
     const owner = nodes[index - 1];
     const { params, param } = owner as Parts;
+    if (isDecoratingParameterOf(nodes, index - 1)) return undefined;
     if ([...(params ?? []), param].includes(nodes[index])) return owner;
     if (isFunction(owner)) return undefined;
   }
@@ -80,7 +96,7 @@ export function ownerOfParameter({
 export function headWithValue(
   selection: LoggedSelection,
 ): AcornNode | undefined {
-  const { nodes, names, readsThis } = selection;
+  const { nodes, names, readsThis, start, end, code } = selection;
   const selected = nodes[nodes.length - 1];
   const inFunction = nodes.slice(
     nodes.lastIndexOf(innermostFunction(nodes)!) + 1,
@@ -97,5 +113,22 @@ export function headWithValue(
   const written = left
     ? namesWrittenIn({ ...statement, body: undefined } as AcornNode)
     : statementHeads(statement)!.flatMap(namesWrittenIn);
-  return names.some((name) => written.includes(name)) ? statement : undefined;
+  return names.some((name) => written.includes(name)) ||
+    statementHeads(statement)!.some((head) =>
+      writeSeen(head, nodes, start, end, code),
+    )
+    ? statement
+    : undefined;
+}
+
+/** Whether the test of a `do … while` gives its value to what is logged. */
+export function isWrittenInTest(
+  { nodes, start, end, code }: LoggedSelection,
+  head: AcornNode,
+): boolean {
+  const { test } = head as AcornNode & { test: AcornNode };
+  return (
+    head.type === 'DoWhileStatement' &&
+    writeSeen(test, nodes, start, end, code) !== undefined
+  );
 }

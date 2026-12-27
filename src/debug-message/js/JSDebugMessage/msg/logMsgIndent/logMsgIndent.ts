@@ -19,7 +19,7 @@ export function logMsgIndent(
   }
 
   const anchor = insertion
-    ? anchorLine(insertion.ast, selectedVarLine)
+    ? anchorLine(insertion.ast, selectedVarLine, logMsgLine)
     : selectedVarLine;
   const anchorIndent = leadingWhitespace(document.lineAt(anchor).text);
   if (logMsgLine >= document.lineCount) return anchorIndent;

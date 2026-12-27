@@ -1,3 +1,4 @@
+import { parser } from '@lezer/python';
 import type { SyntaxNode } from '../python-parser-utils/types';
 
 export function childrenOf(node: SyntaxNode): SyntaxNode[] {
@@ -19,14 +20,23 @@ export function namesIn(node: SyntaxNode): SyntaxNode[] {
   );
 }
 
+/** Whether `node` is the `:=` of `x := 1`, in a call too: `f(x := 1)`. */
+export function isWalrus({ type, from, to }: SyntaxNode): boolean {
+  return type.name === 'AssignOp' && to - from === ':='.length;
+}
+
+/** The variables that running `expression` reads: `user` and `x` in `user.f(x)`. */
+export function readNames(expression: string): string[] {
+  return descendants(parser.parse(expression).topNode)
+    .filter(({ type }) => type.name === 'VariableName')
+    .map(({ from, to }) => expression.slice(from, to));
+}
+
 /** What a statement gives a value to. */
 export function writtenNames(statement: SyntaxNode): SyntaxNode[] {
   return descendants(statement).flatMap((node) => {
-    if (
-      !['AssignStatement', 'UpdateStatement', 'NamedExpression'].includes(
-        node.type.name,
-      )
-    ) {
+    if (isWalrus(node)) return node.prevSibling ? [node.prevSibling] : [];
+    if (!['AssignStatement', 'UpdateStatement'].includes(node.type.name)) {
       return [];
     }
     // Every name before the last operator: `a = b = 1` writes both

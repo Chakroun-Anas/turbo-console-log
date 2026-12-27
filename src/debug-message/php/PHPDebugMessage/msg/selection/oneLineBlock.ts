@@ -1,7 +1,8 @@
 import type { Block, PHPNode } from '../php-parser-utils/types';
 import { childNodes, type PlacedNode } from './nodes';
-import { sideOfStatement, type Side } from './side';
-import { statementAround } from './statement';
+import { canLeave, isWritten, sideOfStatement, type Side } from './side';
+import { statementAround, statementsIn } from './statement';
+import { changesValueOf, writeSeen } from './writes';
 
 /** A block that has to be opened to hold a log. */
 export interface BlockToOpen {
@@ -10,23 +11,20 @@ export interface BlockToOpen {
   bareIn?: PHPNode;
   /** The statements of the block that go before the log. */
   statementsBefore: number;
+  /** Where the line that several statements share is cut to hold the log. */
+  cutAt?: number;
 }
 
 /** A statement and the side of it where a log goes. */
 export interface PlaceInCode {
   statement: PHPNode;
+  side: Side;
   /** The block the log needs, when no line outside of it is right. */
   toOpen?: BlockToOpen;
 }
 
 const FUNCTION_KINDS = new Set(['function', 'method', 'closure']);
-const LEAVING_KINDS = new Set(['return', 'throw', 'exit', 'break', 'continue']);
 const ASSIGNMENT_KINDS = new Set(['assign', 'assignref']);
-
-function listedIn(parent: PHPNode | undefined): PHPNode[] {
-  const { children } = (parent ?? {}) as { children?: PHPNode[] };
-  return Array.isArray(children) ? children : [];
-}
 
 function bodyOf(owner: PHPNode): Block | undefined {
   const { body } = owner as { body?: Block };
@@ -43,12 +41,6 @@ function isStuckIn(block: Block, statement: PHPNode, side: Side): boolean {
   if (!hasBraces(block)) return false;
   const edge = side === 'before' ? 'start' : 'end';
   return block.loc![edge].line === statement.loc![edge].line;
-}
-
-/** Whether nothing after the statement runs. */
-function alwaysLeaves(statement: PHPNode): boolean {
-  const { expression } = statement as { expression?: PHPNode };
-  return LEAVING_KINDS.has((expression ?? statement).kind);
 }
 
 function variableNames(node: PHPNode | undefined): string[] {
@@ -87,54 +79,153 @@ function boundNames(owner: PHPNode): string[] {
   }
 }
 
-/** Whether a log outside of the block misses the value the selection has in it. */
-function hasToBeInside(
-  selected: PHPNode,
-  owner: PHPNode,
-  { block, statementsBefore }: BlockToOpen,
-): boolean {
+/** Whether only the block of `owner` has the value of the selection. */
+function hasOwnValueIn(owner: PHPNode, selected: PHPNode): boolean {
   if (FUNCTION_KINDS.has(owner.kind)) return true;
-
   const names = variableNames(selected);
-  const isSelected = (name: string): boolean => names.includes(name);
-  if (boundNames(owner).some(isSelected)) return true;
+  return boundNames(owner).some((name) => names.includes(name));
+}
 
-  const before = block.children.slice(0, statementsBefore);
-  const after = block.children.slice(statementsBefore);
-  return (
-    after.some(alwaysLeaves) && before.flatMap(writtenNames).some(isSelected)
-  );
+/** The statements between the one at `index` and the end, or the start, of its line. */
+function besideOnLine(
+  statements: PHPNode[],
+  index: number,
+  side: Side,
+): PHPNode[] {
+  const [step, near, far] =
+    side === 'before'
+      ? ([-1, 'end', 'start'] as const)
+      : ([1, 'start', 'end'] as const);
+  const beside: PHPNode[] = [];
+  let { line } = statements[index].loc![far];
+  for (let i = index + step; statements[i]?.loc; i += step) {
+    const { kind, loc } = statements[i];
+    if (kind === 'inline' || loc![near].line !== line) break;
+    beside.push(statements[i]);
+    ({ line } = loc![far]);
+  }
+  return beside;
+}
+
+/** Whether the statement is written on the line of the `case` it is in. */
+function isBesideCase(owner: PHPNode | undefined, statement: PHPNode): boolean {
+  if (owner?.kind !== 'case') return false;
+  const { test, loc } = owner as { test?: PHPNode } & PHPNode;
+  return (test?.loc?.end ?? loc!.start).line === statement.loc!.start.line;
 }
 
 /**
  * Where a log goes on one side of `statement`. Written on the line of the
  * braces around it, the statement has no line there: the log goes next to the
- * statement that holds the block, unless only the block has the value.
+ * statement that holds the block, unless only the block has the value. On a
+ * line that several statements share, the log goes next to all of them, unless
+ * one changes the value or leaves.
  */
 export function placeAround(
-  { node, ancestors }: PlacedNode,
+  selection: PlacedNode,
   statement: PHPNode,
   side: Side,
+  source: string,
 ): PlaceInCode {
+  const { node, ancestors } = selection;
   const path = [...ancestors, node];
-  let placed = statement;
+  let place: PlaceInCode = { statement, side };
 
   for (let i = path.indexOf(statement); i > 0; i--) {
-    const [owner, block] = [path[i - 2], path[i - 1] as Block];
-    if (!listedIn(block).includes(path[i]) || !path[i].loc) continue;
-    placed = path[i];
-    if (block.kind !== 'block' || !block.loc) return { statement: placed };
-    if (!isStuckIn(block, placed, side)) return { statement: placed };
+    const [owner, block, placed] = [path[i - 2], path[i - 1], path[i]];
+    const statements = statementsIn(block);
+    const index = statements.indexOf(placed);
+    if (index === -1 || !placed.loc) continue;
 
-    const index = block.children.indexOf(placed);
-    const toOpen = {
-      block,
-      statementsBefore: side === 'before' ? index : index + 1,
-    };
-    if (hasToBeInside(node, owner, toOpen))
-      return { statement: placed, toOpen };
+    const beside = besideOnLine(statements, index, side);
+    const farthest = beside[beside.length - 1] ?? placed;
+    place = { statement: farthest, side };
+    const isStuck =
+      block.kind === 'block' &&
+      Boolean(block.loc) &&
+      isStuckIn(block as Block, farthest, side);
+
+    const isLeftBeside = side === 'after' && beside.some((s) => canLeave(s));
+    if (isLeftBeside && !isWritten(selection)) {
+      return placeAround(selection, statement, 'before', source);
+    }
+    const [edge, line] =
+      side === 'before'
+        ? [placed.loc.start, farthest.loc!.start.line]
+        : [placed.loc.end, farthest.loc!.end.line];
+    const isFar = edge.line !== line;
+    const hasToBeHere =
+      isLeftBeside ||
+      beside.some((other) => changesValueOf(node, other, source)) ||
+      (isStuck ? hasOwnValueIn(owner, node) : isFar);
+    if (hasToBeHere) {
+      const toOpen = {
+        block: block as Block,
+        statementsBefore: side === 'before' ? index : index + 1,
+      };
+      return {
+        statement: placed,
+        side,
+        toOpen: isStuck ? toOpen : { ...toOpen, cutAt: edge.offset },
+      };
+    }
+    const hasLine =
+      !isStuck && !(side === 'before' && isBesideCase(owner, farthest));
+    if (hasLine) return place;
   }
-  return { statement: placed };
+  return place;
+}
+
+/** Whether the header of `owner` gives its value to the selection. */
+function isGivenBy(
+  owner: PHPNode,
+  selection: PlacedNode,
+  source: string,
+): boolean {
+  if (owner.kind === 'catch' || owner.kind === 'foreach') {
+    const names = variableNames(selection.node);
+    return boundNames(owner).some((name) => names.includes(name));
+  }
+  const { body, alternate } = owner as { body?: PHPNode; alternate?: PHPNode };
+  return (
+    ['for', 'while', 'if'].includes(owner.kind) &&
+    childNodes(owner)
+      .filter((part) => part !== body && part !== alternate)
+      .some((part) => writeSeen(part, selection, source) !== undefined)
+  );
+}
+
+/**
+ * The first line (0-based) of the body whose header gives its value to the
+ * selection: a parameter, a `catch`, a loop, an `if` that assigns. Undefined
+ * when the selection has its value elsewhere, or when there is no such line.
+ */
+export function lineUnderHeader(
+  selection: PlacedNode,
+  source: string,
+): number | undefined {
+  const path = [...selection.ancestors, selection.node];
+  for (let i = path.length - 1; i > 0; i--) {
+    const owner = path[i - 1];
+    if (statementsIn(owner).includes(path[i])) return undefined;
+
+    const block = bodyOf(owner);
+    if (!block || block === path[i]) continue;
+    if (path[i].kind !== 'parameter' && !isGivenBy(owner, selection, source)) {
+      continue;
+    }
+    const [first] = block.children;
+    // `foreach (…):` has no brace, its body starts after the header
+    const isOpened = source[block.loc!.start.offset] === '{';
+    const header = childNodes(owner)
+      .filter((part) => part !== block && part.loc)
+      .filter(({ loc }) => loc!.end.offset <= (first?.loc?.start.offset ?? 0));
+    const lastLine = isOpened
+      ? block.loc!.start.line
+      : Math.max(...header.map(({ loc }) => loc!.end.line));
+    return first?.loc?.start.line === lastLine ? undefined : lastLine;
+  }
+  return undefined;
 }
 
 /**
@@ -147,7 +238,7 @@ function bodyToOpen({ node, ancestors }: PlacedNode): BlockToOpen | undefined {
   const names = variableNames(node);
   for (let i = path.length - 1; i > 0; i--) {
     const owner = path[i - 1];
-    if (listedIn(owner).includes(path[i])) return undefined;
+    if (statementsIn(owner).includes(path[i])) return undefined;
 
     const block = bodyOf(owner);
     if (!block || block === path[i]) continue;
@@ -186,7 +277,7 @@ function bareBodyToOpen(selection: PlacedNode): BlockToOpen | undefined {
   const names = variableNames(node);
   for (let i = path.length - 1; i > 0; i--) {
     const owner = path[i - 1];
-    if (listedIn(owner).includes(path[i])) return undefined;
+    if (statementsIn(owner).includes(path[i])) return undefined;
 
     const body = bareBodyOf(owner);
     if (!body?.loc || !boundNames(owner).some((name) => names.includes(name))) {
@@ -207,12 +298,15 @@ function bareBodyToOpen(selection: PlacedNode): BlockToOpen | undefined {
  * The block that has to be opened to log the selection: one written on one
  * line, or without braces.
  */
-export function blockToOpen(selection: PlacedNode): BlockToOpen | undefined {
+export function blockToOpen(
+  selection: PlacedNode,
+  source: string,
+): BlockToOpen | undefined {
   const underHeader = bodyToOpen(selection) ?? bareBodyToOpen(selection);
   if (underHeader) return underHeader;
 
   const statement = statementAround(selection);
   if (!statement) return undefined;
   const side = sideOfStatement(selection, statement);
-  return placeAround(selection, statement, side).toOpen;
+  return placeAround(selection, statement, side, source).toOpen;
 }

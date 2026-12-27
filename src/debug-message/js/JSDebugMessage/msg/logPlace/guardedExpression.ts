@@ -63,14 +63,18 @@ function provenBy(test: AcornNode, holds: boolean, code: string): string[] {
     : [];
 }
 
-/** `order?.user` has a value: `order` has one too. */
+/** `order?.user.name` has a value: `order` has one too. */
 function provenChain(node: AcornNode, code: string): string[] {
-  const own = [pathOf(node, code)];
-  if (!isMemberExpression(node)) return own;
-  const { object, optional } = node as MemberExpression & {
-    optional?: boolean;
-  };
-  return optional ? [...own, ...provenChain(object, code)] : own;
+  const proven = [pathOf(node, code)];
+  let link = node;
+  while (isMemberExpression(link)) {
+    const { object, optional } = link as MemberExpression & {
+      optional?: boolean;
+    };
+    if (optional) proven.push(pathOf(object, code));
+    link = object;
+  }
+  return proven;
 }
 
 /** What a node checks before it runs the part of it that holds the selection. */

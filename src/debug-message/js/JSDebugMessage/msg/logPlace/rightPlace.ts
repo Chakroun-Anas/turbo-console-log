@@ -6,23 +6,27 @@ import {
   statementLines,
   type AcornNode,
   type ArrowFunctionExpression,
-  type BlockStatement,
 } from '../acorn-utils';
 import { bodyOfOverload } from './overload';
 import { placeInArrow } from './placeInArrow';
 import { indentAt, lastDirective, placeInBlock } from './placeInBlock';
 import { placeInBraces } from './placeInBraces';
-import { alwaysLeaves, isRightLine } from './rightLine';
+import { placeInLine } from './placeInLine';
+import { placeInStatement } from './placeInStatement';
+import { alwaysLeaves, canLeave } from './leaves';
+import { isRightLine } from './rightLine';
 import { resolve } from './scope';
 import {
   bodyUnder,
   headWithValue,
   isBodyWithoutBraces,
+  isWrittenInTest,
   ownerOfParameter,
   statementsOf,
 } from './surroundings';
 import { offsetOfLine } from './text';
 import type { LoggedSelection, LogPlace } from './types';
+import { writeSeen } from './writeBefore';
 import { writeOf } from './writes';
 
 type Side = 'before' | 'after';
@@ -159,15 +163,12 @@ function placeInside(
   if (isBodyWithoutBraces(parent, statement)) {
     return placeInBraces(document, parent, statement, side, tabSize);
   }
-  if (!isBlockStatement(parent)) return undefined;
-  const block: BlockStatement = parent;
-  const index = block.body.indexOf(statement);
-  return placeInBlock(
-    document,
-    block,
-    side === 'after' ? statement : block.body[index - 1],
-    tabSize,
-  );
+  const siblings = statementsOf(parent) ?? [];
+  const previous =
+    side === 'after' ? statement : siblings[siblings.indexOf(statement) - 1];
+  return isBlockStatement(parent)
+    ? placeInBlock(document, parent, previous, tabSize)
+    : placeInLine(document, parent, previous, tabSize);
 }
 
 /** Where the log of the selection prints its value. Undefined when nowhere does. */
@@ -175,13 +176,13 @@ export function rightPlace(
   selection: LoggedSelection,
   tabSize: number,
 ): LogPlace | undefined {
-  const { document, start, end, nodes } = selection;
+  const { document, start, end, nodes, code } = selection;
   const owner = ownerOfParameter(selection);
   if (owner) return placeForParameter(selection, owner, tabSize);
 
   const head = headWithValue(selection);
   if (head) {
-    return head.type === 'DoWhileStatement'
+    return head.type === 'DoWhileStatement' && !isWrittenInTest(selection, head)
       ? placeAtTheEnd(selection, head, bodyUnder(head)!, tabSize)
       : placeOnTop(selection, head, bodyUnder(head)!, tabSize);
   }
@@ -198,14 +199,19 @@ export function rightPlace(
   }
 
   const { side, only } = sideOf(selection, placed);
-  const sides: Side[] = only
-    ? [side]
-    : [side, side === 'before' ? 'after' : 'before'];
+  const otherSide = side === 'before' ? 'after' : 'before';
+  const isReached = otherSide === 'before' || !canLeave(statement);
+  const sides: Side[] = only || !isReached ? [side] : [side, otherSide];
   for (const wanted of sides) {
     const place = lineBeside(selection, statement, wanted);
     if (place && isRightLine(selection, place.line)) return place;
   }
-  return arrow
-    ? placeInArrow(document, arrow, tabSize, { start, end })
+  if (arrow) return placeInArrow(document, arrow, tabSize, selection);
+  // A value that a `return` gives does not exist before it
+  const isGivenHere =
+    /^(Return|Throw)/.test(statement.type) &&
+    writeSeen(statement, nodes, start, end, code);
+  return isGivenHere
+    ? placeInStatement(selection, statement, parent, tabSize)
     : placeInside(selection, placed, side, tabSize);
 }

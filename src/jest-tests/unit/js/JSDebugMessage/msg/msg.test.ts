@@ -338,6 +338,7 @@ describe('msg', () => {
         1,
         {},
         'log',
+        undefined, // selectionOffset
       );
     });
 
@@ -374,6 +375,7 @@ describe('msg', () => {
         1,
         {},
         'log',
+        undefined, // selectionOffset
       );
     });
   });
@@ -434,6 +436,7 @@ describe('msg', () => {
         mockLineOfLogMsg,
         {},
         'log',
+        undefined, // selectionOffset
       );
     });
   });

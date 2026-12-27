@@ -1,6 +1,6 @@
 import type vscode from 'vscode';
 import type { ArrowFunc, Block, PHPNode, ShortHook } from '../php-parser-utils';
-import { childNodes } from '../selection';
+import { childNodes, type SplitReturn } from '../selection';
 import {
   capturedVariables,
   codeToOpen,
@@ -10,6 +10,8 @@ import {
 
 interface TransformationOptions {
   tabSize: number;
+  /** Where the selection starts on its line. */
+  selectionColumn?: number;
 }
 
 interface FunctionParts {
@@ -163,40 +165,134 @@ interface OpenedCode {
   after: string;
 }
 
+/** The parts of a function or of a block around the two halves of its `return`. */
+function splitParts(
+  { statement, parent, before, after }: SplitReturn,
+  source: string,
+): (FunctionParts & { owner?: PHPNode }) | undefined {
+  if (statement.kind === 'arrowfunc') {
+    const parts = arrowFunctionParts(statement as ArrowFunc, source);
+    const { start } = statement.loc!;
+    return {
+      ...parts,
+      start: start.offset,
+      firstLines: [before],
+      lastLines: [after],
+    };
+  }
+  if (parent.kind !== 'block' && parent.kind !== 'program') {
+    const body = {
+      kind: 'block',
+      children: [statement],
+      loc: statement.loc,
+    } as Block;
+    const { firstLines, ...parts } = bareBodyParts(parent, body, 1, source);
+    return {
+      ...parts,
+      firstLines: [...firstLines!.slice(0, -1), before],
+      lastLines: [after],
+      owner: parent,
+    };
+  }
+  const { start, end } = parent.loc!;
+  const isOnOneLine = source[start.offset] === '{' && start.line === end.line;
+  if (!isOnOneLine) return undefined;
+
+  const block = parent as Block;
+  const index = block.children.indexOf(statement);
+  const parts = blockParts(block, index, source);
+  return {
+    ...parts,
+    start: start.offset,
+    firstLines: [...parts.firstLines!, before],
+    lastLines: [after, ...parts.lastLines.slice(1)],
+  };
+}
+
+/** The file around the log that goes between the two halves of a `return`. */
+function openReturn(
+  split: SplitReturn,
+  source: string,
+  tabSize: number,
+): OpenedCode {
+  const parts = splitParts(split, source);
+  if (parts) return openedCode(parts, parts.owner, source, tabSize);
+
+  const { start, end } = split.statement.loc!;
+  const lineStart = source.lastIndexOf('\n', start.offset - 1) + 1;
+  const isFirst = source.slice(lineStart, start.offset).trim() === '';
+  const indent = indentAt(source, start.offset);
+  const head = isFirst
+    ? source.slice(0, lineStart)
+    : `${source.slice(0, start.offset).trimEnd()}\n`;
+  return {
+    before: `${head}${indent}${split.before}\n`,
+    indent,
+    after: `${indent}${split.after}${source.slice(end.offset)}`,
+  };
+}
+
+/** A line that several statements share, cut between two of them. */
+function cutLine(
+  { cutAt, isInCase }: { cutAt: number; isInCase: boolean },
+  source: string,
+  tabSize: number,
+): OpenedCode {
+  const semicolon = source.slice(cutAt).match(/^\s*;/)?.[0].length ?? 0;
+  const end = cutAt + semicolon;
+  const indent = indentAt(source, cutAt) + ' '.repeat(isInCase ? tabSize : 0);
+  return {
+    before: `${source.slice(0, end).trimEnd()}\n`,
+    indent,
+    after: `${indent}${source.slice(end).trimStart()}`,
+  };
+}
+
 function openCode(
   ast: PHPNode,
   document: vscode.TextDocument,
   line: number,
   selectedVar: string,
-  tabSize: number,
+  { tabSize, selectionColumn }: TransformationOptions,
 ): OpenedCode | undefined {
   const source = document.getText();
-  const target = ast && codeToOpen(ast, source, line, selectedVar);
+  const target =
+    ast && codeToOpen(ast, source, line, selectedVar, selectionColumn);
   if (!target) return undefined;
+  if ('split' in target) return openReturn(target.split, source, tabSize);
+  if ('cutAt' in target) return cutLine(target, source, tabSize);
 
   const { opened } = target;
-  const {
-    head,
-    start = opened.loc!.start.offset,
-    firstLines = [],
-    lastLines,
-    end,
-  } = 'statementsBefore' in target
-    ? target.bareIn
-      ? bareBodyParts(
-          target.bareIn,
-          target.opened,
-          target.statementsBefore,
-          source,
-        )
-      : blockParts(target.opened, target.statementsBefore, source)
-    : opened.kind === 'arrowfunc'
-      ? arrowFunctionParts(opened as ArrowFunc, source)
-      : isShortHook(opened)
-        ? shortHookParts(opened, source)
-        : emptyFunctionParts(opened as EmptyFunction, source);
-
+  const parts =
+    'statementsBefore' in target
+      ? target.bareIn
+        ? bareBodyParts(
+            target.bareIn,
+            target.opened,
+            target.statementsBefore,
+            source,
+          )
+        : blockParts(target.opened, target.statementsBefore, source)
+      : opened.kind === 'arrowfunc'
+        ? arrowFunctionParts(opened as ArrowFunc, source)
+        : isShortHook(opened)
+          ? shortHookParts(opened, source)
+          : emptyFunctionParts(opened as EmptyFunction, source);
   const { bareIn } = target as { bareIn?: PHPNode };
+  return openedCode(
+    { start: opened.loc!.start.offset, ...parts },
+    bareIn,
+    source,
+    tabSize,
+  );
+}
+
+function openedCode(
+  { head, start = 0, firstLines = [], lastLines, end }: FunctionParts,
+  bareIn: PHPNode | undefined,
+  source: string,
+  tabSize: number,
+): OpenedCode {
   const outerIndent = indentAt(source, bareIn?.loc!.start.offset ?? start);
   const indent = outerIndent + ' '.repeat(tabSize);
   const written = (lines: string[]): string =>
@@ -215,8 +311,12 @@ export function transformedLogLine(
   document: vscode.TextDocument,
   line: number,
   selectedVar: string,
+  selectionColumn?: number,
 ): number {
-  const code = openCode(ast, document, line, selectedVar, 0);
+  const code = openCode(ast, document, line, selectedVar, {
+    tabSize: 0,
+    selectionColumn,
+  });
   return code ? code.before.split('\n').length - 1 : line;
 }
 
@@ -229,13 +329,15 @@ export function transformedLogLine(
  * 3. Short property hooks (get => ...) - gives them a body
  * 4. Blocks written on one line - gives a line to each statement, and to the log
  * 5. Loops and conditions without braces - gives them some
+ * 6. A `return` that assigns - assigns, then returns
+ * 7. Statements that share a line - cuts the line between two of them
  *
  * @param ast - The parsed PHP AST
  * @param document - The VS Code text document
  * @param line - The line number where the variable is selected (0-based)
  * @param selectedVar - The selected expression (with or without $ prefix)
  * @param debuggingMsg - The debug log statement to insert
- * @param options - Transformation options (tabSize)
+ * @param options - Transformation options (tabSize, selectionColumn)
  * @returns The transformed source code
  */
 export function performTransformation(
@@ -246,7 +348,7 @@ export function performTransformation(
   debuggingMsg: string,
   options: TransformationOptions,
 ): string {
-  const code = openCode(ast, document, line, selectedVar, options.tabSize);
+  const code = openCode(ast, document, line, selectedVar, options);
   if (!code) return document.getText();
 
   const log = debuggingMsg

@@ -36,7 +36,9 @@ export function readsBlocklessArrowParameter(
     if (node.start > access.start || node.end < access.end) return true;
     // A log fits in this block: the arrows around it do not matter
     if (isBlockStatement(node)) arrows = [];
-    else if (isArrowFunctionExpression(node)) arrows.push(node);
+    // The default value of a parameter is not in the body
+    else if (isArrowFunctionExpression(node) && node.body.start <= access.start)
+      arrows.push(node);
   });
   if (arrows.length === 0) return false;
 

@@ -1,10 +1,14 @@
 export type { LogPlace, LoggedSelection } from './types';
 export { indentAt, lastDirective, placeInBlock } from './placeInBlock';
 export { placeInArrow } from './placeInArrow';
-export { isInType, loggedSelection } from './loggedSelection';
+export { isInType, isOnlyType, loggedSelection } from './loggedSelection';
+export { namesWrittenIn, writeOf } from './writes';
+export { variablesRead } from './scope';
+export { writeSeen } from './writeBefore';
 export { isRightLine } from './rightLine';
 export { offsetOfLine } from './text';
 export { rightPlace } from './rightPlace';
 export { guardedExpression } from './guardedExpression';
 export { joinsNextCode, lineAboveToolComment } from './besideComment';
 export { reactivePrefix } from './reactiveStatement';
+export { readsThis, variablesInPath, withoutTexts } from './variablesIn';

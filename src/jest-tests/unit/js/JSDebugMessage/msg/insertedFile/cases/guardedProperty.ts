@@ -56,4 +56,25 @@ if (isReady && «user.isAdmin») {
   open();
 }`,
   ),
+  insertedLog(
+    'a property protected by a deeper one is read without risk',
+    '.ts',
+    `function first(field?: Field) {
+>>  console.log("🚀 ~ first ~ field?.value:", field?.value)
+  return field?.value.length ? String(«field.value»[0]) : undefined;
+}`,
+  ),
+  insertedLog(
+    'a property protected by the opposite of a deeper one is read without risk',
+    '.ts',
+    `class Mask {
+  read() {
+>>    console.log("🚀 ~ Mask ~ read ~ this.child?.element:", this.child?.element)
+    if (!this.child?.element.parent || this.child.«element» !== this.root) {
+      return;
+    }
+    this.open();
+  }
+}`,
+  ),
 ];

@@ -6,8 +6,10 @@ export const propertyNamedAsParameterCases: InsertedFileCase[] = [
     name: 'the property compared with the parameter is the one logged',
     ...selectionIn(`retain(blocks, (id) => id !== block.«id»);
 done();`),
-    expected: `retain(blocks, (id) => id !== block.id);
-console.log("🚀 ~ block.id:", block.id)
+    expected: `retain(blocks, (id) => {
+  console.log("🚀 ~ block.id:", block.id)
+  return id !== block.id;
+});
 done();`,
   },
   {
