@@ -54,7 +54,6 @@
     "out/hooks/pre-commit-hook.js",
     "images/icon.png",
     "images/turbo-release-update.png",
-    "images/turbo-investigation.png",
     "README.md",
     "CHANGELOG.md",
     "LICENSE.txt",
@@ -239,7 +238,9 @@
       },
       {
         "command": "turboConsoleLog.showReleasePanel",
-        "title": "Turbo Console Log: What's New"
+        "title": "Turbo Console Log: What's New",
+        "shortTitle": "What's New",
+        "icon": "$(rocket)"
       }
     ],
     "keybindings": [
@@ -314,12 +315,6 @@
         "key": "alt+shift+x",
         "mac": "alt+shift+x",
         "when": "editorTextFocus"
-      },
-      {
-        "command": "turboConsoleLog.activateTurboProBundle",
-        "key": "alt+shift+p",
-        "mac": "alt+shift+p",
-        "when": "editorTextFocus"
       }
     ],
     "viewsContainers": {
@@ -333,11 +328,6 @@
           "id": "turboConsoleLogReleasePanelContainer",
           "title": "TCL",
           "icon": "images/turbo-release-update.png"
-        },
-        {
-          "id": "turboConsoleLogInvestigationContainer",
-          "title": "Turbo Investigation",
-          "icon": "images/turbo-investigation.png"
         }
       ]
     },
@@ -347,19 +337,19 @@
           "id": "turboConsoleLogProView",
           "name": "PRO Panel",
           "icon": "images/icon.png",
-          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro && !turboConsoleLog:isNewRelease"
+          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro"
         },
         {
           "id": "turboConsoleLogLogFiltersView",
           "name": "Log Filters",
           "icon": "images/icon.png",
-          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro && !turboConsoleLog:isNewRelease"
+          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro"
         },
         {
           "id": "turboConsoleLogLogCleanupConfigView",
           "name": "Log Cleanup Config",
           "icon": "images/icon.png",
-          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro && !turboConsoleLog:isNewRelease"
+          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro"
         },
         {
           "id": "turboConsoleLogFreemiumLauncher",
@@ -396,30 +386,55 @@
           "type": "webview",
           "when": "turboConsoleLog:isInitialized && turboConsoleLog:isNewRelease && !turboConsoleLog:isReleaseLauncherMode"
         }
-      ],
-      "turboConsoleLogInvestigationContainer": [
-        {
-          "id": "turboConsoleLogInvestigationLauncher",
-          "name": "Turbo Investigation",
-          "icon": "images/turbo-investigation.png",
-          "when": "turboConsoleLog:isInvestigationShown && turboConsoleLog:isInvestigationLauncherMode"
-        },
-        {
-          "id": "turboConsoleLogInvestigationPanel",
-          "name": "Turbo Investigation",
-          "icon": "images/turbo-investigation.png",
-          "type": "webview",
-          "when": "turboConsoleLog:isInvestigationShown && !turboConsoleLog:isInvestigationLauncherMode"
-        }
       ]
     },
     "menus": {
+      "commandPalette": [
+        {
+          "command": "turboConsoleLogPro.hideLogs",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.showLogs",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.logCleanupFromConfig",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.commentLogsFromConfig",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.uncommentLogsFromConfig",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.toggleExpand",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.searchLogs",
+          "when": "turboConsoleLog:isPro"
+        }
+      ],
       "view/title": [
         {
           "command": "turboConsoleLogPro.searchLogs",
           "when": "view == turboConsoleLogProView",
           "group": "navigation",
           "icon": "$(search)"
+        },
+        {
+          "command": "turboConsoleLog.showReleasePanel",
+          "when": "view == turboConsoleLogProView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "turboConsoleLog.showReleasePanel",
+          "when": "view == turboConsoleLogFreemiumPanel",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [

@@ -46,25 +46,6 @@ When you update to a new version:
 }
 ```
 
-### Turbo Investigation Panel Analytics
-
-Until 14 January 2027, the side bar has a panel that presents Turbo Investigation. Each time you open it, and each time you click its button:
-
-```typescript
-{
-  developerId: "dev_a1b2c3d4e5f6",     // Same anonymous identifier
-  variant: "A",                        // Which version of the panel was shown
-  interactionType: "shown",            // Opened ("shown") or clicked ("clicked")
-  isPro: false,                        // Pro/Free mode status
-  timezoneOffset: -480,                // Timezone offset
-  extensionVersion: "3.32.0",          // Extension version
-  vscodeVersion: "1.107.0",            // VS Code version
-  platform: "darwin"                   // Operating system
-}
-```
-
-The server also stores the country the request comes from, never the IP address.
-
 ## ❌ What We DON'T Collect
 
 We are committed to **data minimization** and **privacy protection**:

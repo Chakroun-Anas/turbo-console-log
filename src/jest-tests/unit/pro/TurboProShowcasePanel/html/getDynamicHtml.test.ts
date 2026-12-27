@@ -97,7 +97,7 @@ describe('getDynamicHtml', () => {
     });
 
     expect(result).toContain('onclick="dismiss()"');
-    expect(result).toContain('✕ Bypass');
+    expect(result).toContain('Got it');
   });
 
   it('should call contentByType with provided dynamic content', () => {

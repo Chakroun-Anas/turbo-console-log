@@ -7,6 +7,7 @@ type CommandHandlerProperties = {
   extensionProperties: ExtensionProperties;
   args?: unknown[];
   launcherView?: vscode.TreeView<unknown>;
+  releaseLauncherView?: vscode.TreeView<unknown>;
 };
 
 export type Command = {

@@ -58,24 +58,15 @@ describe('resolveReleaseVersion', () => {
   });
 
   describe('uses real RELEASE_PANEL_VERSIONS when no override is passed', () => {
-    it('resolves 3.31.0 to itself', () => {
-      expect(resolveReleaseVersion('3.31.0')).toBe('3.31.0');
+    it('resolves 3.33.0 to itself', () => {
+      expect(resolveReleaseVersion('3.33.0')).toBe('3.33.0');
     });
 
-    // 3.32.0 brings Turbo Investigation's panel, and keeps the Christmas
-    // release panel of 3.31.0.
-    it('resolves 3.32.0 to the Christmas release panel (3.31.0)', () => {
-      expect(resolveReleaseVersion('3.32.0')).toBe('3.31.0');
-    });
-
-    it('resolves a retired release version to the last (3.31.0) release version', () => {
-      expect(resolveReleaseVersion('3.28.0')).toBe('3.31.0');
-      expect(resolveReleaseVersion('3.29.0')).toBe('3.31.0');
-      expect(resolveReleaseVersion('3.30.0')).toBe('3.31.0');
-    });
-
-    it('resolves a non-release version to the last (3.31.0) release version', () => {
-      expect(resolveReleaseVersion('3.24.0')).toBe('3.31.0');
-    });
+    it.each(['3.24.0', '3.31.0', '3.32.0', '3.33.1', '3.34.0'])(
+      'resolves %s, which has no panel of its own, to 3.33.0',
+      (version) => {
+        expect(resolveReleaseVersion(version)).toBe('3.33.0');
+      },
+    );
   });
 });

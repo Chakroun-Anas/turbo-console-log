@@ -74,9 +74,6 @@ export const env = {
 export const Uri = {
   parse: jest.fn((uri: string) => uri),
   file: jest.fn((path: string) => ({ fsPath: path })),
-  joinPath: jest.fn((base: { fsPath: string }, ...parts: string[]) => ({
-    fsPath: [base.fsPath, ...parts].join('/'),
-  })),
 };
 
 export class Position {

@@ -4,8 +4,6 @@ import * as commandsModule from '../../commands';
 import * as helpers from '../../helpers';
 import * as releases from '../../releases';
 import * as proUtilities from '../../pro/utilities';
-import * as campaign from '../../pro/campaign';
-import * as turboInvestigation from '../../turboInvestigation';
 import { ExtensionProperties, UserActivityStatus } from '../../entities';
 
 jest.mock('../../helpers');
@@ -152,10 +150,8 @@ describe('activate - command registration', () => {
       '3.0.0',
     );
   });
-  // The release panel is an upsell, so it is never PUSHED at a user who already
-  // owns Pro. It stays reachable on demand though: Pro users keep the status bar
-  // entry and opening the panel from it works exactly as it does for everyone
-  // else (see the gate in extension.ts).
+  // The release icon and badge are never pushed at a user who owns Pro. The panel
+  // stays reachable on demand, with the "What's New" button of their Pro panel.
   describe('release panel Pro gate', () => {
     function mockProUser() {
       (helpers.readFromGlobalState as jest.Mock).mockImplementation(
@@ -192,58 +188,6 @@ describe('activate - command registration', () => {
 
       expect(helpers.shouldShowReleasePanel).not.toHaveBeenCalled();
       expect(helpers.activateReleaseLauncherMode).not.toHaveBeenCalled();
-    });
-
-    it('still creates the status bar entry for a Pro user', async () => {
-      const fakeContext = {
-        subscriptions: [],
-      } as unknown as vscode.ExtensionContext;
-      (helpers.resolveReleaseVersion as jest.Mock).mockReturnValue('3.30.0');
-      mockProUser();
-
-      await activate(fakeContext);
-
-      expect(helpers.createReleasePanelStatusBarItem).toHaveBeenCalledWith(
-        '3.30.0',
-        expect.any(Boolean),
-      );
-    });
-
-    it('shows the campaign countdown in the status bar to a free user while the campaign is live', async () => {
-      const fakeContext = {
-        subscriptions: [],
-      } as unknown as vscode.ExtensionContext;
-      (helpers.resolveReleaseVersion as jest.Mock).mockReturnValue('3.30.0');
-      const campaignSpy = jest
-        .spyOn(campaign, 'isCampaignLive')
-        .mockReturnValue(true);
-
-      await activate(fakeContext);
-
-      expect(helpers.createReleasePanelStatusBarItem).toHaveBeenCalledWith(
-        '3.30.0',
-        true,
-      );
-      campaignSpy.mockRestore();
-    });
-
-    it('never shows the campaign countdown in the status bar to a Pro user', async () => {
-      const fakeContext = {
-        subscriptions: [],
-      } as unknown as vscode.ExtensionContext;
-      (helpers.resolveReleaseVersion as jest.Mock).mockReturnValue('3.30.0');
-      mockProUser();
-      const campaignSpy = jest
-        .spyOn(campaign, 'isCampaignLive')
-        .mockReturnValue(true);
-
-      await activate(fakeContext);
-
-      expect(helpers.createReleasePanelStatusBarItem).toHaveBeenCalledWith(
-        '3.30.0',
-        false,
-      );
-      campaignSpy.mockRestore();
     });
 
     it('opens the release panel when a Pro user runs the showReleasePanel command', async () => {
@@ -603,66 +547,6 @@ describe('activate - command registration', () => {
     expect(helpers.activateFreemiumLauncherMode).toHaveBeenCalledTimes(1);
     expect(proUtilities.runProBundle).not.toHaveBeenCalled();
     expect(proUtilities.updateProBundle).not.toHaveBeenCalled();
-  });
-
-  // Turbo Investigation's panel must never change how the rest starts.
-  describe('Turbo Investigation', () => {
-    const activateWith = async (state: Record<string, string>) => {
-      (helpers.readFromGlobalState as jest.Mock).mockImplementation(
-        (_context, key: string) => state[key],
-      );
-      await activate({
-        subscriptions: [],
-      } as unknown as vscode.ExtensionContext);
-    };
-    const PRO_STATE = {
-      'license-key': 'LICENSE123',
-      'pro-bundle': 'PRO_BUNDLE_CODE',
-      version: '3.0.0',
-    };
-    let activateSpy: jest.SpyInstance;
-
-    beforeEach(() => {
-      activateSpy = jest.spyOn(
-        turboInvestigation,
-        'activateTurboInvestigation',
-      );
-    });
-
-    afterEach(() => {
-      activateSpy.mockRestore();
-      (vscode.commands.getCommands as jest.Mock).mockImplementation(
-        async () => [],
-      );
-    });
-
-    it.each([
-      ['a free user', {}],
-      ['a Pro owner', PRO_STATE],
-    ])('starts its panel once for %s', async (_, state) => {
-      await activateWith(state);
-
-      expect(activateSpy).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ['fails', () => Promise.reject(new Error('no answer'))],
-      ['never answers', () => new Promise<never>(() => undefined)],
-    ])('starts everything else as usual when VS Code %s', async (_, answer) => {
-      (vscode.commands.getCommands as jest.Mock).mockImplementation(answer);
-      (helpers.resolveReleaseVersion as jest.Mock).mockReturnValue('3.31.0');
-
-      await activateWith(PRO_STATE);
-      expect(proUtilities.runProBundle).toHaveBeenCalledTimes(1);
-      expect(helpers.activateRepairMode).not.toHaveBeenCalled();
-
-      await activateWith({});
-      expect(helpers.shouldShowReleasePanel).toHaveBeenCalledWith(
-        expect.anything(),
-        '3.31.0',
-      );
-      expect(helpers.activateFreemiumLauncherMode).toHaveBeenCalledTimes(1);
-    });
   });
 
   it('should call setupNotificationListeners during activation', async () => {

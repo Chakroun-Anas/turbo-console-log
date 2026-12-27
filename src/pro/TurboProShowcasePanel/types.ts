@@ -171,6 +171,9 @@ export interface DynamicFreemiumPanelContent {
   type: DynamicFreemiumPanelContentType;
   component: FreemiumPanelComponent;
   order?: number; // Optional order property for controlling render sequence
+  // Release panel only (since v3.33.0): 'everyone' marks the release notes.
+  // Without it an item counts as a promotion, which Pro users never see.
+  audience?: 'everyone' | 'free';
 }
 
 export interface DynamicFreemiumPanel {

@@ -2,8 +2,26 @@ import type { ExtensionContext } from 'vscode';
 import { GlobalStateKey } from '@/entities';
 import { readFromGlobalState } from './readFromGlobalState';
 import { writeToGlobalState } from './writeToGlobalState';
+import { resolveReleaseVersion } from './resolveReleaseVersion';
 import { createTelemetryService } from '@/telemetry';
 import { showNotification, NotificationEvent } from '@/notifications';
+
+// What a first install already holds here: updateUserActivityStatus runs before.
+const KEYS_OF_A_FIRST_START: string[] = [
+  GlobalStateKey.USER_ACTIVITY_STATUS,
+  GlobalStateKey.ACTIVITY_CHECK_START_DATE,
+  GlobalStateKey.EXTENSION_VERSION_HISTORY,
+];
+
+/**
+ * Whether an older version left anything on this machine. Versions before
+ * v3.9.0 kept no version history, but they kept other things.
+ */
+function hasStateOfAnOlderVersion(context: ExtensionContext): boolean {
+  return context.globalState
+    .keys()
+    .some((key) => !KEYS_OF_A_FIRST_START.includes(key));
+}
 
 /**
  * Traces extension version history by maintaining an array of versions the user has installed.
@@ -16,9 +34,9 @@ import { showNotification, NotificationEvent } from '@/notifications';
  * - User journey initialization
  *
  * Migration logic:
- * - If version history doesn't exist, check legacy IS_NEW_USER flag
- * - If IS_NEW_USER === false (existing user), initialize with current version and mark as update
- * - If IS_NEW_USER !== false (new user), initialize with current version and mark as fresh install
+ * - If version history doesn't exist, initialize with current version
+ * - It is an update when an older version left anything in the global state
+ * - Otherwise it is a fresh install, which never shows the release panel by itself
  * - If version history exists, append current version if not already present
  *
  * @param context - VS Code extension context
@@ -39,38 +57,9 @@ export function traceExtensionVersionHistory(
 
   if (!versionHistory || versionHistory.length === 0) {
     // Version history doesn't exist - this is the first time running v3.9.0+
-    // Check legacy IS_NEW_USER flag to determine if user is existing or new
-    const isNewUser = readFromGlobalState<boolean>(
-      context,
-      GlobalStateKey.IS_NEW_USER,
-    );
-
-    if (isNewUser === false) {
-      // Legacy existing user - initialize with current version
-      // (We don't know their previous version, but we know they're upgrading)
-      versionHistory = [currentVersion];
-      isUpdate = true;
-    } else {
-      // We saw IS_NEW_USER === true (installed sometime between last release)
-      // We must decide whether this should be treated as a true fresh install.
-      // If the user already has the ten-commands milestone flag defined (true or false),
-      // we consider them not eligible for a fresh-install welcome to avoid double-reporting.
-      const hasShownTenCommandsMilestoneNotification =
-        readFromGlobalState<boolean>(
-          context,
-          GlobalStateKey.HAS_SHOWN_TEN_COMMANDS_MILESTONE_NOTIFICATION,
-        );
-
-      if (typeof hasShownTenCommandsMilestoneNotification === 'undefined') {
-        // No milestone flag present -> treat as genuine fresh install
-        versionHistory = [currentVersion];
-        isFreshInstall = true;
-      } else {
-        // Milestone flag already present -> existing user from between releases
-        versionHistory = [currentVersion];
-        isUpdate = true; // Report as update (they're upgrading)
-      }
-    }
+    versionHistory = [currentVersion];
+    isUpdate = hasStateOfAnOlderVersion(context);
+    isFreshInstall = !isUpdate;
   } else {
     // Version history exists - append current version if not already present
     if (!versionHistory.includes(currentVersion)) {
@@ -100,6 +89,12 @@ export function traceExtensionVersionHistory(
       context,
       'HAS_SHOWN_TEN_COMMANDS_MILESTONE_NOTIFICATION',
       false,
+    );
+    // Nothing is new after a first install: the release icon is for updates.
+    writeToGlobalState(
+      context,
+      `${GlobalStateKey.HAS_SHOWN_RELEASE_PANEL}${resolveReleaseVersion(currentVersion)}`,
+      true,
     );
   }
 
