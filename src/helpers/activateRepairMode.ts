@@ -53,9 +53,17 @@ async function registerRunProBundleCommand({
   config,
   turboProBundleRepairPanel,
   context,
-}: Pick<RepairMode, 'config' | 'turboProBundleRepairPanel'> & {
+  version,
+  proLicenseKey,
+}: Pick<
+  RepairMode,
+  | 'config'
+  | 'turboProBundleRepairPanel'
+  | 'context'
+  | 'version'
+  | 'proLicenseKey'
+> & {
   proBundle: string;
-  context: vscode.ExtensionContext;
 }): Promise<void> {
   const commandName = 'turboConsoleLog.retryProBundleRun';
   const commands = await vscode.commands.getCommands(true);
@@ -64,7 +72,13 @@ async function registerRunProBundleCommand({
   }
   vscode.commands.registerCommand(commandName, async () => {
     try {
-      await runProBundle(config, proBundle, context);
+      try {
+        await runProBundle(config, proBundle, context);
+      } catch (error) {
+        if (!proLicenseKey) throw error;
+        // The bundle this machine holds may be damaged: get it again.
+        await updateProBundle(context, version, proLicenseKey, config);
+      }
     } catch (error) {
       turboProBundleRepairPanel.updateView(
         'run',
@@ -105,6 +119,8 @@ export function activateRepairMode({
         config,
         turboProBundleRepairPanel,
         context,
+        version,
+        proLicenseKey,
       });
       break;
     case 'update':

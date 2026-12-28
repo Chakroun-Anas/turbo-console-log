@@ -341,10 +341,42 @@ describe('activateRepairMode', () => {
       );
     });
 
+    it('downloads the bundle again when the one it holds does not run', async () => {
+      jest
+        .mocked(proUtilities.runProBundle)
+        .mockRejectedValueOnce(new Error('Bundle is corrupted'));
+
+      activateRepairMode({
+        context: mockContext,
+        version: '3.4.0',
+        proLicenseKey: 'test-license-key',
+        config: mockConfig,
+        turboProBundleRepairPanel: mockTurboProBundleRepairPanel,
+        reason: 'Bundle execution failed',
+        mode: 'run',
+        proBundle: 'damaged-bundle',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const retryHandler = mockCommands.registerCommand.mock.calls.find(
+        ([commandName]) => commandName === 'turboConsoleLog.retryProBundleRun',
+      )?.[1];
+      await retryHandler();
+
+      expect(proUtilities.updateProBundle).toHaveBeenCalledWith(
+        mockContext,
+        '3.4.0',
+        'test-license-key',
+        mockConfig,
+      );
+    });
+
     it('should update repair panel view if retry run fails', async () => {
       const runProBundleMock = jest.mocked(proUtilities.runProBundle);
       const runError = new Error('Bundle is corrupted');
       runProBundleMock.mockRejectedValueOnce(runError);
+      jest
+        .mocked(proUtilities.updateProBundle)
+        .mockRejectedValueOnce(new Error('The website does not answer'));
 
       activateRepairMode({
         context: mockContext,
@@ -370,7 +402,7 @@ describe('activateRepairMode', () => {
       // Should update the repair panel with the new error
       expect(mockTurboProBundleRepairPanel.updateView).toHaveBeenCalledWith(
         'run',
-        'Bundle is corrupted',
+        'The website does not answer',
       );
     });
   });
