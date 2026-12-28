@@ -115,12 +115,12 @@ function detectLogMessages(
 
   // Pattern for active logs: error_log(...), var_dump(...), print_r(...)
   const activeLogPattern = new RegExp(
-    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
   );
 
   // Pattern for commented logs: // error_log(...) or # error_log(...)
   const commentedLogPattern = new RegExp(
-    `^\\s*(?://|#)\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*(?://|#)\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
   );
 
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));

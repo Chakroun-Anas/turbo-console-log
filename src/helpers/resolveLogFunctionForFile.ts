@@ -15,5 +15,5 @@ export function resolveLogFunctionForFile(
   }
 
   const value = setting?.[extension] ?? setting?.[extension.slice(1)];
-  return typeof value === 'string' && value.trim() ? value : 'log';
+  return typeof value === 'string' ? value.trim() || 'log' : 'log';
 }

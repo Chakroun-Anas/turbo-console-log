@@ -4,9 +4,6 @@ import { getTabSize } from '../utilities';
 import { trackLogInsertions } from '../helpers';
 import { insertForSelections } from './commandRuntime';
 
-const PHP_DEBUGGING_COMMANDS_MESSAGE =
-  'PHP debugging commands: Ctrl/Cmd+K Ctrl/Cmd+L (var_dump), Ctrl/Cmd+K Ctrl/Cmd+N (print_r), Ctrl/Cmd+K Ctrl/Cmd+B/E (error_log)';
-
 export function insertCustomLogCommand(): Command {
   return {
     name: 'turboConsoleLog.insertCustomLog',
@@ -14,12 +11,6 @@ export function insertCustomLogCommand(): Command {
       const editor: vscode.TextEditor | undefined =
         vscode.window.activeTextEditor;
       if (!editor) {
-        return;
-      }
-
-      const document: vscode.TextDocument = editor.document;
-      if (document.languageId === 'php') {
-        vscode.window.showInformationMessage(PHP_DEBUGGING_COMMANDS_MESSAGE);
         return;
       }
 

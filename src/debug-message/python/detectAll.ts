@@ -81,10 +81,10 @@ function detectLogMessages(
   const messages: Message[] = [];
   const documentNbrOfLines = document.lineCount;
   const activeLogPattern = new RegExp(
-    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
   );
   const commentedLogPattern = new RegExp(
-    `^\\s*#\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*#\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
   );
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));
   const delimiterRegex = new RegExp(escapeRegex(delimiterInsideMessage));

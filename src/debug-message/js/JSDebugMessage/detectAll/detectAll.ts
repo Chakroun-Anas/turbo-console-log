@@ -121,12 +121,12 @@ function detectLogMessages(
 
   // Pattern for active logs: console.log(...)
   const activeLogPattern = new RegExp(
-    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
   );
 
   // Pattern for commented logs: // console.log(...)
   const commentedLogPattern = new RegExp(
-    `^\\s*//\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*//\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
   );
 
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));

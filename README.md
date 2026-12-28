@@ -137,12 +137,13 @@ Set `turboConsoleLog.logFunction` to a single function name such as `"logger.inf
 {
   "turboConsoleLog.logFunction": {
     "svelte": "$: console.log",
-    "ts": "logger.info"
+    "ts": "logger.info",
+    "php": "myLogger"
   }
 }
 ```
 
-With this setting, **Insert Custom Log** inserts `$: console.log(...)` in Svelte components, `logger.info(...)` in TypeScript files, and the language default in other files (such as `console.log(...)` in JavaScript). Use lowercase extensions with or without a leading dot. The standard log commands keep their usual behavior.
+**Insert Custom Log** uses `$: console.log(...)` in Svelte components, `logger.info(...)` in TypeScript files, and `myLogger(...)` in PHP files. Unmapped files use the language default, such as `console.log(...)` in JavaScript. Use lowercase extensions with or without a leading dot. The standard log commands keep their usual behavior.
 
 ### Notifications & Telemetry
 

@@ -238,7 +238,7 @@ describe('insertForSelections', () => {
           );
           const props = {
             ...extensionPropertiesMock,
-            logFunction: { svelte: '$: console.log', '.ts': 'logger.info' },
+            logFunction: { svelte: '$: console.log', '.ts': ' logger.info ' },
           };
 
           await insertForSelections(editor, props, type, 2);
