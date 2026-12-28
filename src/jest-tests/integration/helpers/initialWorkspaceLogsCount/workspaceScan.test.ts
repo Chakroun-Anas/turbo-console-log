@@ -83,13 +83,19 @@ function foldersReadUnder(relativeFolder: string): string[] {
 
 async function scanWorkspace(): Promise<WorkspaceLogMetadata | undefined> {
   const context = makeExtensionContext();
-  const launcherView = { badge: undefined } as unknown as vscode.TreeView<string>;
+  const launcherView = {
+    badge: undefined,
+  } as unknown as vscode.TreeView<string>;
 
-  await initialWorkspaceLogsCount(extensionPropertiesMock, launcherView, context);
-
-  const metadataCall = (context.globalState.update as jest.Mock).mock.calls.find(
-    ([key]) => key === GlobalStateKey.WORKSPACE_LOG_METADATA,
+  await initialWorkspaceLogsCount(
+    extensionPropertiesMock,
+    launcherView,
+    context,
   );
+
+  const metadataCall = (
+    context.workspaceState.update as jest.Mock
+  ).mock.calls.find(([key]) => key === GlobalStateKey.WORKSPACE_LOG_METADATA);
   return metadataCall?.[1];
 }
 
@@ -210,5 +216,30 @@ describe('workspace log scan on a real folder', () => {
     expect(metadata?.totalFiles).toBe(2);
     expect(metadata?.totalLogs).toBe(3);
     expect(foldersReadUnder('node_modules')).toEqual([]);
+  });
+
+  it('applies the .gitignore of each folder of the workspace', async () => {
+    workspace.workspaceFolders = ['shop', 'shop-tools'].map((name, index) => ({
+      uri: { fsPath: path.join(mockScan.root, name) },
+      name,
+      index,
+    }));
+    writeFile('shop/.gitignore', '*.local.ts\n');
+    writeFile('shop/cart.ts', LOG_FILE);
+    writeFile('shop/cart.local.ts', LOG_FILE);
+    writeFile('shop-tools/.gitignore', 'generated/\n');
+    writeFile('shop-tools/import.ts', LOG_FILE);
+    // Only the other folder ignores this name.
+    writeFile('shop-tools/import.local.ts', LOG_FILE);
+    writeFile('shop-tools/generated/client.ts', LOG_FILE);
+
+    const metadata = await scanWorkspace();
+
+    expect(
+      metadata?.repositories.map(({ name, logCount }) => [name, logCount]),
+    ).toEqual([
+      ['shop', 1],
+      ['shop-tools', 2],
+    ]);
   });
 });

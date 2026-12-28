@@ -72,6 +72,23 @@ describe('detectAll', () => {
       ).toEqual([]);
     });
 
+    it('recognizes automatic reactive labels with no Svelte mapping', async () => {
+      mockFsReadFileSync.mockReturnValue(
+        '$: console.log("🚀 ~ total:", total);',
+      );
+      const logs = await detectAll(
+        fs,
+        vscode,
+        'Counter.svelte',
+        { js: 'logger' },
+        '🚀',
+        '~',
+      );
+      expect(logs).toMatchObject([
+        { logFunction: 'console.log', isTurboConsoleLog: true },
+      ]);
+    });
+
     it('matches only complete logger calls when function names overlap', async () => {
       const setting = { js: 'logger', ts: 'logger.info' };
       mockFsReadFileSync.mockReturnValue(

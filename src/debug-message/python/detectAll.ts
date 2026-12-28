@@ -80,12 +80,10 @@ function detectLogMessages(
 ): Message[] {
   const messages: Message[] = [];
   const documentNbrOfLines = document.lineCount;
-  const activeLogPattern = new RegExp(
-    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
-  );
-  const commentedLogPattern = new RegExp(
-    `^\\s*#\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
-  );
+  // Not a variable of that name, such as `log = logging.getLogger(__name__)`.
+  const logFunctionPattern = `(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`;
+  const activeLogPattern = new RegExp(`^\\s*${logFunctionPattern}`);
+  const commentedLogPattern = new RegExp(`^\\s*#\\s*${logFunctionPattern}`);
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));
   const delimiterRegex = new RegExp(escapeRegex(delimiterInsideMessage));
 

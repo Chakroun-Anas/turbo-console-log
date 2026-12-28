@@ -4,6 +4,8 @@ import {
   isArrayExpression,
   isAssignmentExpression,
   isExpressionStatement,
+  isIdentifier,
+  isMemberExpression,
   findBindingDeclaration,
   walk,
 } from '../../acorn-utils';
@@ -33,8 +35,13 @@ export function arrayLine(
     if (document.positionAt(node.start).line !== selectionLine) return;
 
     const { left, right } = expr;
-    const leftText = sourceCode.substring(left.start, left.end);
-    if (leftText === variableName && isArrayExpression(right)) {
+    // `countries` alone, or the whole `this.countries`
+    const isSelected =
+      sourceCode.substring(left.start, left.end) === variableName ||
+      (isMemberExpression(left) &&
+        isIdentifier(left.property) &&
+        left.property.name === variableName);
+    if (isSelected && isArrayExpression(right)) {
       targetEnd = right.end;
       return true;
     }

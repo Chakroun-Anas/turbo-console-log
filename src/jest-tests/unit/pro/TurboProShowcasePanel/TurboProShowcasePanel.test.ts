@@ -58,7 +58,7 @@ describe('TurboProShowcasePanel', () => {
       badge: undefined,
     } as unknown as vscode.TreeView<string>;
 
-    panel = new TurboProShowcasePanel(context, mockLauncherView);
+    panel = new TurboProShowcasePanel(context, mockLauncherView, '3.33.0');
 
     // Mock webview view
     mockWebviewView = {
@@ -112,22 +112,22 @@ describe('TurboProShowcasePanel', () => {
   describe('getHtml method', () => {
     it('should return static HTML when no workspace metadata exists', () => {
       mockGetStaticHtml.mockReturnValue('<div>Static content</div>');
-      jest.spyOn(context.globalState, 'get').mockReturnValue(undefined);
+      jest.spyOn(context.workspaceState, 'get').mockReturnValue(undefined);
 
       panel.resolveWebviewView(mockWebviewView);
 
       // Panel now loads WORKSPACE_LOG_METADATA instead of dynamic content
-      expect(context.globalState.get).toHaveBeenCalledWith(
+      expect(context.workspaceState.get).toHaveBeenCalledWith(
         'WORKSPACE_LOG_METADATA',
       );
       expect(mockGetStaticHtml).toHaveBeenCalled();
     });
 
-    it('should return static HTML regardless of global state content (dynamic panel removed)', () => {
+    it('should return static HTML regardless of the stored content (dynamic panel removed)', () => {
       // These tests are now irrelevant since panel is static-only
       // Just verify static HTML is always returned
       mockGetStaticHtml.mockReturnValue('<div>Static content</div>');
-      jest.spyOn(context.globalState, 'get').mockReturnValue(null);
+      jest.spyOn(context.workspaceState, 'get').mockReturnValue(null);
 
       panel.resolveWebviewView(mockWebviewView);
 
@@ -161,7 +161,7 @@ describe('TurboProShowcasePanel', () => {
         '<div>Static content with analytics</div>',
       );
       jest
-        .spyOn(context.globalState, 'get')
+        .spyOn(context.workspaceState, 'get')
         .mockImplementation((key: string) => {
           if (key === 'WORKSPACE_LOG_METADATA') return workspaceMetadata;
           if (key === 'trial-status') return undefined;
@@ -171,12 +171,13 @@ describe('TurboProShowcasePanel', () => {
       panel.resolveWebviewView(mockWebviewView);
 
       // Panel now loads WORKSPACE_LOG_METADATA and always returns static HTML
-      expect(context.globalState.get).toHaveBeenCalledWith(
+      expect(context.workspaceState.get).toHaveBeenCalledWith(
         'WORKSPACE_LOG_METADATA',
       );
       expect(mockGetStaticHtml).toHaveBeenCalledWith(
         expect.any(Number),
         workspaceMetadata,
+        '3.33.0',
       );
     });
   });
@@ -377,6 +378,25 @@ describe('TurboProShowcasePanel', () => {
 
       openExternalSpy.mockRestore();
       uriParseSpy.mockRestore();
+    });
+
+    it('opens the release panel from the "What\'s New" line', () => {
+      const executeCommandSpy = jest
+        .spyOn(vscode.commands, 'executeCommand')
+        .mockResolvedValue(undefined);
+
+      panel.resolveWebviewView(mockWebviewView);
+      const messageHandler = (
+        mockWebviewView.webview.onDidReceiveMessage as jest.Mock
+      ).mock.calls[0][0];
+      messageHandler({ command: 'showReleasePanel' });
+
+      expect(executeCommandSpy).toHaveBeenCalledTimes(1);
+      expect(executeCommandSpy).toHaveBeenCalledWith(
+        'turboConsoleLog.showReleasePanel',
+      );
+
+      executeCommandSpy.mockRestore();
     });
 
     it('should ignore unknown message commands', () => {

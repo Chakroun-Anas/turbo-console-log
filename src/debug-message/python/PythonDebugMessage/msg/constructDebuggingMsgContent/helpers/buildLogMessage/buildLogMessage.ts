@@ -15,14 +15,19 @@ export function buildLogMessage(
   selectedVar: string,
 ): string {
   const q = selectPythonQuote(quote, selectedVar);
-  const message = parts.join('');
+  const message = parts
+    .join('')
+    .replace(/\s*\n\s*/g, ' ')
+    .replaceAll(q, `\\${q}`);
 
   if (logFunction === 'print') {
     return `print(${q}${message}${q}, ${selectedVar})`;
   }
 
   if (logFunction.startsWith('logging.')) {
-    return `${logFunction}(${q}${message} %s${q}, ${selectedVar})`;
+    // `%` starts a value to print there
+    const text = message.replaceAll('%', '%%');
+    return `${logFunction}(${q}${text} %s${q}, ${selectedVar})`;
   }
 
   return `${logFunction}(${q}${message}${q}, ${selectedVar})`;

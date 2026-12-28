@@ -10,6 +10,8 @@ export interface DebugMessage {
     tabSize: number,
     extensionProperties: ExtensionProperties,
     logFunction: string,
+    /** Where the selection starts on its line, when it starts on it. */
+    selectionColumn?: number,
   ): void;
   detectAll(
     fs: typeof import('fs'),

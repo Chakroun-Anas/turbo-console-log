@@ -1,5 +1,9 @@
 import { TextDocument } from 'vscode';
-import { type AcornNode, findBindingDeclaration } from '../../acorn-utils';
+import {
+  type AcornNode,
+  findBindingDeclaration,
+  loopBodyFirstLine,
+} from '../../acorn-utils';
 
 export function primitiveAssignmentLine(
   ast: AcornNode,
@@ -12,5 +16,8 @@ export function primitiveAssignmentLine(
   const declaration = findBindingDeclaration(ast, selectionLine, variableName);
   if (!declaration) return selectionLine + 1;
 
-  return document.positionAt(declaration.end).line + 1;
+  return (
+    loopBodyFirstLine(ast, document, declaration) ??
+    document.positionAt(declaration.end).line + 1
+  );
 }

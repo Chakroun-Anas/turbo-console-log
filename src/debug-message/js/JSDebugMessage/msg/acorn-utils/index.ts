@@ -92,7 +92,7 @@ export {
 } from './guards';
 
 // AST walker
-export { walk } from './walk';
+export { walk, walkChildren } from './walk';
 
 // Shared resolution helpers
 export { isCallLikeExpression } from './callLike';
@@ -106,9 +106,11 @@ export {
 export {
   findEnclosingStatement,
   isInStatementHead,
+  outsideBracelessBodies,
   ifConsequentBlock,
   ifBodyFirstLine,
   statementAnchorStart,
+  statementEnd,
   statementHeads,
   statementLines,
   type EnclosingStatement,
@@ -119,6 +121,15 @@ export {
   type ObjectLiteralKey,
   type ObjectLiteralRoot,
 } from './objectLiteralKey';
+export { findEnumMember } from './enumMember';
+export { findPropertyAccessByName } from './propertyOnLine';
+export { selectionStart } from './selectionStart';
+export { nodesAround } from './nodesAround';
+export { isLoopVariable, loopBodyFirstLine } from './loopVariable';
+export { findSelectedName, type SelectedName } from './selectedName';
+export { isInCondition, isReadInOwnValue } from './readInOwnValue';
+export { lineOutsideStatementParts } from './statementParts';
+export { readsBlocklessArrowParameter } from './arrowScope';
 export { findSelectionReturnStatement } from './returnStatement';
 export {
   findAssignmentStatement,

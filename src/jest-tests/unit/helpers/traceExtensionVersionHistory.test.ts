@@ -30,7 +30,23 @@ describe('traceExtensionVersionHistory', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockContext = {} as ExtensionContext;
+    // The keys that hold a value, from what each test makes readFromGlobalState
+    // return.
+    mockContext = {
+      globalState: {
+        keys: () =>
+          [
+            'EXTENSION_VERSION_HISTORY',
+            'IS_NEW_USER',
+            'HAS_SHOWN_TEN_COMMANDS_MILESTONE_NOTIFICATION',
+            'USER_ACTIVITY_STATUS',
+            'ACTIVITY_CHECK_START_DATE',
+            'IS_NOTIFICATION_SHOWN_2.10.0',
+          ].filter(
+            (key) => mockReadFromGlobalState(mockContext, key) !== undefined,
+          ),
+      },
+    } as unknown as ExtensionContext;
 
     // Default telemetry service mock with all required methods
     mockCreateTelemetryService.mockReturnValue({
@@ -46,12 +62,11 @@ describe('traceExtensionVersionHistory', () => {
       reportNotificationsPaused: jest.fn(),
       reportReleasePanelShown: jest.fn(),
       reportReleasePanelCtaClick: jest.fn(),
-      reportTurboInvestigationPanelInteraction: jest.fn(),
     } as ReturnType<typeof createTelemetryService>);
   });
 
   describe('Fresh Install Scenarios', () => {
-    it('should detect fresh install when version history is empty and IS_NEW_USER is not false', () => {
+    it('should detect fresh install when nothing was kept from an older version', () => {
       mockReadFromGlobalState.mockImplementation((_, key) => {
         if (key === 'EXTENSION_VERSION_HISTORY') return undefined;
         if (key === 'IS_NEW_USER') return undefined;
@@ -91,7 +106,6 @@ describe('traceExtensionVersionHistory', () => {
     it('should detect fresh install when version history is empty array', () => {
       mockReadFromGlobalState.mockImplementation((_, key) => {
         if (key === 'EXTENSION_VERSION_HISTORY') return [];
-        if (key === 'IS_NEW_USER') return true;
         return undefined;
       });
 
@@ -301,7 +315,6 @@ describe('traceExtensionVersionHistory', () => {
         reportNotificationsPaused: jest.fn(),
         reportReleasePanelShown: jest.fn(),
         reportReleasePanelCtaClick: jest.fn(),
-        reportTurboInvestigationPanelInteraction: jest.fn(),
       } as ReturnType<typeof createTelemetryService>);
 
       const consoleWarnSpy = jest
@@ -368,7 +381,7 @@ describe('traceExtensionVersionHistory', () => {
   });
 
   describe('Global State Writes', () => {
-    it('should write exactly 3 global state values for fresh install', () => {
+    it('should write exactly 4 global state values for fresh install', () => {
       mockReadFromGlobalState.mockImplementation((_, key) => {
         if (key === 'EXTENSION_VERSION_HISTORY') return undefined;
         if (key === 'IS_NEW_USER') return undefined;
@@ -379,7 +392,7 @@ describe('traceExtensionVersionHistory', () => {
 
       traceExtensionVersionHistory(mockContext, currentVersion);
 
-      expect(mockWriteToGlobalState).toHaveBeenCalledTimes(3);
+      expect(mockWriteToGlobalState).toHaveBeenCalledTimes(4);
     });
 
     it('should write only 1 global state value for existing user upgrade', () => {
@@ -413,20 +426,18 @@ describe('traceExtensionVersionHistory', () => {
   });
 
   describe('Integration with IS_NEW_USER flag', () => {
-    it('should treat IS_NEW_USER=true with no milestone as fresh install', () => {
-      mockReadFromGlobalState.mockImplementation((_, key) => {
-        if (key === 'EXTENSION_VERSION_HISTORY') return undefined;
-        if (key === 'IS_NEW_USER') return true;
-        if (key === 'HAS_SHOWN_TEN_COMMANDS_MILESTONE_NOTIFICATION')
-          return undefined; // Key missing = fresh
-        return undefined;
-      });
+    // Only v3.6.0 to v3.8.x wrote this flag, so its presence means an update.
+    it('should treat IS_NEW_USER=true as existing user, even with no milestone', () => {
+      mockReadFromGlobalState.mockImplementation((_, key) =>
+        key === 'IS_NEW_USER' ? true : undefined,
+      );
 
       traceExtensionVersionHistory(mockContext, currentVersion);
 
-      expect(mockShowNotification).toHaveBeenCalled();
+      expect(mockShowNotification).not.toHaveBeenCalled();
       const telemetryService = mockCreateTelemetryService();
-      expect(telemetryService.reportFreshInstall).toHaveBeenCalled();
+      expect(telemetryService.reportUpdate).toHaveBeenCalled();
+      expect(telemetryService.reportFreshInstall).not.toHaveBeenCalled();
     });
 
     it('should treat IS_NEW_USER=undefined with no milestone as fresh install', () => {
@@ -458,6 +469,43 @@ describe('traceExtensionVersionHistory', () => {
       const telemetryService = mockCreateTelemetryService();
       expect(telemetryService.reportUpdate).toHaveBeenCalled();
       expect(telemetryService.reportFreshInstall).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Release icon', () => {
+    const shownReleasePanels = () =>
+      mockWriteToGlobalState.mock.calls
+        .map(([, key]) => key)
+        .filter((key) => key.startsWith('HAS_SHOWN_RELEASE_PANEL_'));
+
+    it.each(['3.33.0', '3.33.1'])(
+      'is not for a first install of %s',
+      (version) => {
+        mockReadFromGlobalState.mockImplementation((_, key) =>
+          key === 'USER_ACTIVITY_STATUS' ? 'ACTIVE' : undefined,
+        );
+
+        traceExtensionVersionHistory(mockContext, version);
+
+        expect(shownReleasePanels()).toEqual([
+          'HAS_SHOWN_RELEASE_PANEL_3.33.0',
+        ]);
+      },
+    );
+
+    it.each([
+      ['EXTENSION_VERSION_HISTORY', ['3.32.0']],
+      ['IS_NEW_USER', false],
+      ['IS_NOTIFICATION_SHOWN_2.10.0', true],
+    ])('stays for an update, known from %s', (keptKey, value) => {
+      mockReadFromGlobalState.mockImplementation((_, key) =>
+        key === keptKey ? value : undefined,
+      );
+
+      traceExtensionVersionHistory(mockContext, '3.33.0');
+
+      expect(shownReleasePanels()).toEqual([]);
+      expect(mockShowNotification).not.toHaveBeenCalled();
     });
   });
 });

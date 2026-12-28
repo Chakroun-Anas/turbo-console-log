@@ -65,6 +65,20 @@ describe('showNotification', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  it('stays silent once Pro is active, even for a listener that started before', async () => {
+    (mockContext.globalState.get as jest.Mock).mockReturnValue('kept value');
+
+    const wasHandled = await showNotification(
+      NotificationEvent.EXTENSION_ACTIVATION_DAY_SEVEN,
+      '3.33.0',
+      mockContext,
+    );
+
+    expect(wasHandled).toBe(true);
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockShowInformationMessage).not.toHaveBeenCalled();
+  });
+
   describe('successful API flow', () => {
     const mockNotificationData = {
       message: 'Test notification message',

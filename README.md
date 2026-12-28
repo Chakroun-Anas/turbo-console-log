@@ -29,11 +29,11 @@ The other half of Turbo — Pro automatically removes the debug logs in your sta
 
 ---
 
-### 🎄 Christmas: 40% Off Turbo Pro
+### 🎯 v3.33.0: 86 Fixes in Turbo Core, 20 in Turbo Pro
 
-**The core of Turbo Console Log is open source and free, shaped by its community. Turbo Pro funds the time and resources that keep it maintained.** To thank you for the year, every Turbo Pro tier is 40% off until the end of Christmas Day (26 December 2026, 00:00 UTC), already applied at checkout. After that date, Pro goes back to full price.
+**We went looking for our own bugs.** Turbo inserted 3.3 million logs in 45 real projects, and we checked every one. Your logs land in the right place, with the right label, in JavaScript, TypeScript, PHP, and Python.
 
-**[Get Turbo Pro →](https://www.turboconsolelog.io/pro)** · **[What keeps Turbo Core maintained →](https://www.turboconsolelog.io/articles/release-3310)**
+**[Read how we hunted them →](https://www.turboconsolelog.io/articles/release-3330)**
 
 ---
 
@@ -113,7 +113,7 @@ Both editions are fully customizable through VS Code settings. Access via `Prefe
 - **`logMessagePrefix`** – Customize the prefix (default: `🚀`)
 - **`logMessageSuffix`** – Customize the suffix (default: `:`)
 - **`delimiterInsideMessage`** – Separator between log elements (default: `~`)
-- **`quote`** – Quote style: `"` (double), `'` (single), or `` ` `` (backticks). In PHP, the backtick setting produces single-quoted strings.
+- **`quote`** – Quote style: `"` (double), `'` (single), or `` ` `` (backticks). In PHP, the backtick setting uses a regular string literal.
 - **`wrapLogMessage`** – Wrap log messages in curly braces
 
 ### Context Information

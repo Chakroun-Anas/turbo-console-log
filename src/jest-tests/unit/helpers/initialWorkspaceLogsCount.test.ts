@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { initialWorkspaceLogsCount } from '@/helpers/initialWorkspaceLogsCount/initialWorkspaceLogsCount';
 import { GitIgnoreMatcher } from '@/helpers/initialWorkspaceLogsCount/GitIgnoreMatcher';
 import { collectFilesWithLogs } from '@/helpers/initialWorkspaceLogsCount/collectFilesWithLogs';
-import { readFromGlobalState, writeToGlobalState } from '@/helpers';
+import { readFromGlobalState } from '@/helpers';
 import { showNotification } from '@/notifications/showNotification';
 import { ExtensionProperties, Message } from '@/entities';
 import { makeExtensionContext } from '@/jest-tests/mocks/helpers';
@@ -15,9 +15,6 @@ jest.mock('@/notifications/showNotification');
 
 const mockReadFromGlobalState = readFromGlobalState as jest.MockedFunction<
   typeof readFromGlobalState
->;
-const mockWriteToGlobalState = writeToGlobalState as jest.MockedFunction<
-  typeof writeToGlobalState
 >;
 const mockShowNotification = showNotification as jest.MockedFunction<
   typeof showNotification
@@ -384,12 +381,12 @@ describe('initialWorkspaceLogsCount', () => {
       await initialWorkspaceLogsCount(mockConfig, mockLauncherView, context);
 
       // Get the written metadata
-      const metadataCall = mockWriteToGlobalState.mock.calls.find(
-        (call) => call[1] === 'WORKSPACE_LOG_METADATA',
-      );
+      const metadataCall = (
+        context.workspaceState.update as jest.Mock
+      ).mock.calls.find((call) => call[0] === 'WORKSPACE_LOG_METADATA');
       expect(metadataCall).toBeDefined();
 
-      const metadata = metadataCall![2] as {
+      const metadata = metadataCall![1] as {
         logTypeDistribution: Array<{
           type: string;
           count: number;
@@ -457,10 +454,10 @@ describe('initialWorkspaceLogsCount', () => {
       await initialWorkspaceLogsCount(mockConfig, mockLauncherView, context);
 
       // Get the written metadata
-      const metadataCall = mockWriteToGlobalState.mock.calls.find(
-        (call) => call[1] === 'WORKSPACE_LOG_METADATA',
-      );
-      const metadata = metadataCall![2] as {
+      const metadataCall = (
+        context.workspaceState.update as jest.Mock
+      ).mock.calls.find((call) => call[0] === 'WORKSPACE_LOG_METADATA');
+      const metadata = metadataCall![1] as {
         logTypeDistribution: Array<{
           type: string;
           count: number;
@@ -497,10 +494,10 @@ describe('initialWorkspaceLogsCount', () => {
 
       await initialWorkspaceLogsCount(mockConfig, mockLauncherView, context);
 
-      const metadataCall = mockWriteToGlobalState.mock.calls.find(
-        (call) => call[1] === 'WORKSPACE_LOG_METADATA',
-      );
-      const metadata = metadataCall![2] as {
+      const metadataCall = (
+        context.workspaceState.update as jest.Mock
+      ).mock.calls.find((call) => call[0] === 'WORKSPACE_LOG_METADATA');
+      const metadata = metadataCall![1] as {
         logTypeDistribution: Array<{
           type: string;
           count: number;

@@ -119,6 +119,26 @@ describe('runProBundle', () => {
     expect(() => disposeProBundle()).not.toThrow();
   });
 
+  it('knows that a bundle already ran in this window, until it is disposed', async () => {
+    jest.mock('../../../../helpers/', () => ({
+      activateProMode: jest.fn(),
+      deactivateRepairMode: jest.fn(),
+    }));
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const utilities = require('../../../../pro/utilities');
+    expect(utilities.hasProBundleStarted()).toBe(false);
+
+    await utilities.runProBundle(
+      extensionPropertiesMock,
+      'exports.turboConsoleLogPro = function() {};',
+      mockContext,
+    );
+    expect(utilities.hasProBundleStarted()).toBe(true);
+
+    utilities.disposeProBundle();
+    expect(utilities.hasProBundleStarted()).toBe(false);
+  });
+
   it('does not register a disposer when the bundle exports none', async () => {
     jest.mock('../../../../helpers/', () => ({
       activateProMode: jest.fn(),

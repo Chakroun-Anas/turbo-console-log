@@ -17,6 +17,13 @@ import { activateProMode, deactivateRepairMode } from '../../helpers';
 // reads the function off the bundle's exports here and holds the reference.
 let proBundleDispose: (() => void) | null = null;
 
+let hasStarted = false;
+
+/** Whether a Pro bundle already ran in this window, even if it then failed. */
+export function hasProBundleStarted(): boolean {
+  return hasStarted;
+}
+
 /**
  * Disposes resources held by the running Pro bundle (currently the pre-commit
  * IPC server). Safe to call when no bundle is active — it's a no-op. Intended
@@ -29,6 +36,7 @@ export function disposeProBundle(): void {
     console.error('Error disposing Turbo Console Log Pro:', error);
   } finally {
     proBundleDispose = null;
+    hasStarted = false;
   }
 }
 
@@ -74,6 +82,7 @@ export async function runProBundle(
   const turboConsoleLogPro =
     exports.turboConsoleLogPro || module.exports?.turboConsoleLogPro;
   if (typeof turboConsoleLogPro === 'function') {
+    hasStarted = true;
     try {
       // Existing Pro bundles expect a single function name for the workspace.
       const config =

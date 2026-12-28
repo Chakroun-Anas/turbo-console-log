@@ -12,6 +12,7 @@ jest.mock(
 
 describe('getEnclosingContext', () => {
   // Mock functions
+  const selectionOffset = 42;
   const mockEnclosingBlockName = enclosingBlockName as jest.MockedFunction<
     typeof enclosingBlockName
   >;
@@ -48,6 +49,7 @@ describe('getEnclosingContext', () => {
         lineOfSelectedVar,
         true,
         true,
+        selectionOffset,
       );
 
       // Should use the optimized single-traversal function
@@ -56,6 +58,7 @@ describe('getEnclosingContext', () => {
         ast,
         mockDocument,
         lineOfSelectedVar,
+        selectionOffset,
       );
       // Should NOT call enclosingBlockName when both are needed
       expect(mockEnclosingBlockName).not.toHaveBeenCalled();
@@ -136,6 +139,7 @@ describe('getEnclosingContext', () => {
         lineOfSelectedVar,
         true,
         false,
+        selectionOffset,
       );
 
       expect(mockEnclosingBlockName).toHaveBeenCalledTimes(1);
@@ -144,6 +148,7 @@ describe('getEnclosingContext', () => {
         mockDocument,
         lineOfSelectedVar,
         'class',
+        selectionOffset,
       );
       expect(result).toEqual({
         className: 'TestClass',
@@ -177,6 +182,7 @@ describe('getEnclosingContext', () => {
         lineOfSelectedVar,
         false,
         true,
+        selectionOffset,
       );
 
       expect(mockEnclosingBlockName).toHaveBeenCalledTimes(1);
@@ -185,6 +191,7 @@ describe('getEnclosingContext', () => {
         mockDocument,
         lineOfSelectedVar,
         'function',
+        selectionOffset,
       );
       expect(result).toEqual({
         className: '',
@@ -247,12 +254,20 @@ describe('getEnclosingContext', () => {
       ]);
       const customLine = 1;
       const customAst = parseCode(customDocument.getText(), '.ts', customLine)!;
-      getEnclosingContext(customAst, customDocument, customLine, true, true);
+      getEnclosingContext(
+        customAst,
+        customDocument,
+        customLine,
+        true,
+        true,
+        selectionOffset,
+      );
 
       expect(mockFindEnclosingBlocks).toHaveBeenCalledWith(
         customAst,
         customDocument,
         customLine,
+        selectionOffset,
       );
     });
 
@@ -261,13 +276,21 @@ describe('getEnclosingContext', () => {
 
       testCases.forEach((lineNumber) => {
         jest.clearAllMocks();
-        getEnclosingContext(ast, mockDocument, lineNumber, true, false);
+        getEnclosingContext(
+          ast,
+          mockDocument,
+          lineNumber,
+          true,
+          false,
+          selectionOffset,
+        );
 
         expect(mockEnclosingBlockName).toHaveBeenCalledWith(
           ast,
           mockDocument,
           lineNumber,
           'class',
+          selectionOffset,
         );
       });
     });
@@ -322,7 +345,14 @@ describe('getEnclosingContext', () => {
         functionName: 'myMethod',
       });
 
-      getEnclosingContext(ast, mockDocument, lineOfSelectedVar, true, true);
+      getEnclosingContext(
+        ast,
+        mockDocument,
+        lineOfSelectedVar,
+        true,
+        true,
+        selectionOffset,
+      );
 
       // Verify it uses the optimized single-traversal function
       expect(mockFindEnclosingBlocks).toHaveBeenCalledTimes(1);
@@ -332,7 +362,14 @@ describe('getEnclosingContext', () => {
     it('should use enclosingBlockName (single lookup) when only one is needed', () => {
       mockEnclosingBlockName.mockReturnValue('TestClass');
 
-      getEnclosingContext(ast, mockDocument, lineOfSelectedVar, true, false);
+      getEnclosingContext(
+        ast,
+        mockDocument,
+        lineOfSelectedVar,
+        true,
+        false,
+        selectionOffset,
+      );
 
       // Verify it uses the single-block function
       expect(mockEnclosingBlockName).toHaveBeenCalledTimes(1);
@@ -340,7 +377,14 @@ describe('getEnclosingContext', () => {
     });
 
     it('should not traverse at all when neither is needed', () => {
-      getEnclosingContext(ast, mockDocument, lineOfSelectedVar, false, false);
+      getEnclosingContext(
+        ast,
+        mockDocument,
+        lineOfSelectedVar,
+        false,
+        false,
+        selectionOffset,
+      );
 
       // Verify no AST traversal happens
       expect(mockEnclosingBlockName).not.toHaveBeenCalled();

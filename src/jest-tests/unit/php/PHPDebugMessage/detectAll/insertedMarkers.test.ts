@@ -12,7 +12,8 @@ jest.mock('fs', () => ({ readFileSync: jest.fn() }));
 describe('PHP log markers after insertion', () => {
   it.each([
     ['`', "Dev's 🚀", '~'],
-    ["'", '🚀', 'a\\b'],
+    ["'", "Dev's 🚀", "a'b"],
+    ['"', '$debug 🚀', 'a"b'],
     ['"', "Dev's 🚀", 'a\\b'],
   ])(
     'recognizes %s quotes with prefix %s and delimiter %s',

@@ -3,7 +3,10 @@
  */
 
 import type { ExtensionProperties } from '@/entities';
-import { quoteMessage } from '../constructDebuggingMsgContent/helpers/selectQuote';
+import {
+  quoteText,
+  selectQuote,
+} from '../constructDebuggingMsgContent/helpers';
 import { getLogFunction } from '../helpers/getLogFunction';
 
 const WRAPPER_OFFSET = 16;
@@ -32,9 +35,9 @@ export function constructDebuggingMsg(
   const dashes = '-'.repeat(
     Math.max(debuggingMsgContent.length - WRAPPER_OFFSET, 4),
   );
-  const label = quoteMessage(
+  const label = quoteText(
     `${logMessagePrefix} ${dashes}${logMessagePrefix}`,
-    quote,
+    selectQuote(quote, logMessagePrefix),
   );
   // PHP statements always end with a semicolon, including wrapper lines.
   const wrapper = `${spacesBeforeMsg}${getLogFunction(logFunction)}(${label});`;

@@ -1,5 +1,6 @@
 import { getCommonStyles } from '../styles/getCommonStyles';
 import { getJavaScript } from '../javascript/javascript';
+import { escapeHtml } from '../renderers/escapeHtml';
 import { contentByType } from '../contentByType';
 import { DynamicFreemiumPanelContent } from '../types';
 import { isTestMode } from '@/runTime';
@@ -16,6 +17,7 @@ const TURBO_WEBSITE_BASE_URL = isTestMode()
 
 /**
  * Generate static HTML using the same structure as dynamic content
+ * @param releaseVersion The release that the "What's New" line on top opens
  * @returns Complete HTML string for static content
  */
 export function getStaticHtml(
@@ -40,6 +42,7 @@ export function getStaticHtml(
       percentage: number;
     }>;
   } | null,
+  releaseVersion?: string,
 ): string {
   // Render the analytics charts only when the workspace actually has logs.
   const showAnalytics = metadata !== null && logCount > 0;
@@ -215,6 +218,14 @@ export function getStaticHtml(
       ${christmas ? getChristmasSnowHtml() : ''}
       <div class="container">
         ${christmas ? getChristmasLightsHtml() : ''}
+        ${
+          releaseVersion
+            ? `<button class="whats-new" onclick="showReleasePanel()">
+          <span>✨ What's New in v${escapeHtml(releaseVersion)}</span>
+          <span aria-hidden="true">→</span>
+        </button>`
+            : ''
+        }
         <!-- All Content in Order (except articles) -->
         ${topContentHtml}
 

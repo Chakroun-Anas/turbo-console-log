@@ -3,7 +3,6 @@ import { Command, ExtensionProperties, GlobalStateKey } from './entities';
 import { getAllCommands } from './commands/';
 import {
   readFromGlobalState,
-  writeToGlobalState,
   getExtensionProperties,
   activateRepairMode,
   activateFreemiumLauncherMode,
@@ -11,10 +10,10 @@ import {
   updateUserActivityStatus,
   initialWorkspaceLogsCount,
   setupNotificationListeners,
+  isProUser as hasActivePro,
   shouldShowReleasePanel,
   resolveReleaseVersion,
   activateReleaseLauncherMode,
-  createReleasePanelStatusBarItem,
 } from './helpers';
 import { isTestMode } from './runTime';
 import {
@@ -25,8 +24,6 @@ import {
   TurboReleaseLauncherPanel,
 } from './pro';
 import { releaseNotes } from './releases';
-import { isCampaignLive } from './pro/campaign';
-import { activateTurboInvestigation } from './turboInvestigation';
 import {
   proBundleNeedsUpdate,
   runProBundle,
@@ -57,7 +54,9 @@ export async function activate(
     },
   );
 
-  // Register all commands with launcherView reference
+  let releaseLauncherView: vscode.TreeView<string> | undefined;
+
+  // Register all commands with references to the launcher views
   const commands: Array<Command> = getAllCommands();
   for (const { name, handler } of commands) {
     vscode.commands.registerCommand(name, (args: unknown[]) => {
@@ -68,6 +67,7 @@ export async function activate(
         args,
         context,
         launcherView,
+        releaseLauncherView,
       });
     });
   }
@@ -90,7 +90,7 @@ export async function activate(
   const releaseLauncherProvider = new TurboReleaseLauncherPanel(
     releaseVersion ?? version,
   );
-  let releaseLauncherView: vscode.TreeView<string> | undefined;
+  let releasePanelProvider: TurboReleasePanel | undefined;
   let releasePanelRegistrationWentWrong = false;
   try {
     context.subscriptions.push(
@@ -104,7 +104,7 @@ export async function activate(
       { treeDataProvider: releaseLauncherProvider },
     );
 
-    const releasePanelProvider = new TurboReleasePanel(
+    releasePanelProvider = new TurboReleasePanel(
       context,
       releaseVersion ?? version,
     );
@@ -124,6 +124,7 @@ export async function activate(
   const turboProShowCasePanel = new TurboProShowcasePanel(
     context,
     launcherView,
+    releaseVersion ?? version,
   );
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
@@ -165,12 +166,8 @@ export async function activate(
   );
   const isProUser = proLicenseKey !== undefined && proBundle !== undefined;
 
-  // Turbo Investigation's own icon and panel, for everyone. Before the Pro part
-  // below, which returns early. It handles its own errors and is not waited for,
-  // so it can never stop Turbo Pro from starting.
-  activateTurboInvestigation(context);
-
-  // Command to force-open the release panel from the status bar (bypasses shouldShowReleasePanel)
+  // The "What's New" button of Turbo's own panel, also in the Command Palette
+  // (bypasses shouldShowReleasePanel)
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'turboConsoleLog.showReleasePanel',
@@ -183,6 +180,9 @@ export async function activate(
         // opening it on purpose is always allowed.
         if (releasePanelRegistrationWentWrong) {
           return;
+        }
+        if (releasePanelProvider) {
+          releasePanelProvider.isOpenedOnDemand = true;
         }
         try {
           await vscode.commands.executeCommand(
@@ -210,29 +210,11 @@ export async function activate(
     ),
   );
 
-  // Permanent status bar entry, only when the release-panel views actually
-  // registered. Skipped on the update-before-reload activation, since clicking
-  // it focuses those (not-yet-registered) views. Shown to Pro users too: it is
-  // opt-in by definition, so it stays available to everyone. The campaign
-  // countdown ("40% off") is for free users only: a Pro user already owns
-  // what it sells, so they get the plain entry.
-  if (releaseVersion && !releasePanelRegistrationWentWrong) {
-    context.subscriptions.push(
-      createReleasePanelStatusBarItem(
-        releaseVersion,
-        isCampaignLive() && !isProUser,
-      ),
-    );
-  }
-
   // Determine whether the release badge panel should be shown this session
   // (purely local — no network round-trip; see shouldShowReleasePanel).
   //
-  // Pro users are excluded from the AUTOMATIC reveal only. The panel's content
-  // sells Turbo Pro, and pushing it at someone who already bought would replace
-  // their Pro views (`when: isPro && !isNewRelease`) with an upsell they have
-  // already acted on. They keep the status bar entry above and can open the
-  // panel whenever they want — it is just never forced on them.
+  // Pro users never get the icon nor the badge. They open the panel when they
+  // want to, with the "What's New" button of their Pro panel.
   const showRelease =
     releaseVersion && !isProUser
       ? await shouldShowReleasePanel(context, releaseVersion)
@@ -311,11 +293,16 @@ export async function activate(
       error,
     );
     // On error, set metadata to null to skip analytics section in panel
-    writeToGlobalState(context, 'WORKSPACE_LOG_METADATA', null);
+    void context.workspaceState.update('WORKSPACE_LOG_METADATA', null);
     // Make panel accessible (will show Pro features only, no analytics)
   } finally {
-    // Activate freemium launcher for non-Pro users
-    activateFreemiumLauncherMode(context, launcherView);
+    // Activate freemium launcher for non-Pro users. Pro may have been activated
+    // during the count, which must not bring the free panel back.
+    if (hasActivePro(context)) {
+      launcherView.badge = undefined;
+    } else {
+      activateFreemiumLauncherMode(context, launcherView);
+    }
   }
 }
 

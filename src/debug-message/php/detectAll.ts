@@ -9,6 +9,10 @@ import {
   openTurboTextDocument,
   type TurboTextDocument,
 } from '../js/JSDebugMessage/detectAll/TurboTextDocument';
+import {
+  hasItsOwnTags,
+  logPatterns,
+} from './PHPDebugMessage/detectAll/logPatterns';
 
 /**
  * Escapes regex special characters in a string to use it safely in a RegExp
@@ -112,15 +116,7 @@ function detectLogMessages(
   const messages: Message[] = [];
   const documentNbrOfLines: number = document.lineCount;
 
-  // Pattern for active logs: error_log(...), var_dump(...), print_r(...)
-  const activeLogPattern = new RegExp(
-    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
-  );
-
-  // Pattern for commented logs: // error_log(...) or # error_log(...)
-  const commentedLogPattern = new RegExp(
-    `^\\s*(?://|#)\\s*(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`,
-  );
+  const { active, commented } = logPatterns(knownLogFunctions);
 
   const hasTurboMarkers = createLogMarkerMatcher(
     logMessagePrefix,
@@ -132,19 +128,11 @@ function detectLogMessages(
     const lineText = line.text.trim();
 
     // Check if line is a commented or active log
-    const isCommented = commentedLogPattern.test(lineText);
-    const isActive = !isCommented && activeLogPattern.test(lineText);
-
-    if (!isCommented && !isActive) continue;
-
-    // Extract the log function name (e.g., 'error_log', 'var_dump', 'print_r')
-    let logFunctionMatch = null;
-    if (isCommented) {
-      logFunctionMatch = lineText.match(commentedLogPattern);
-    } else {
-      logFunctionMatch = lineText.match(activeLogPattern);
-    }
-    const logFunction = logFunctionMatch ? logFunctionMatch[1] : undefined;
+    const commentedLog = lineText.match(commented);
+    const log = commentedLog ?? lineText.match(active);
+    if (!log) continue;
+    const isCommented = !!commentedLog;
+    const [, tag, logFunction] = log;
 
     // Find the closing parenthesis for the log call
     const closedParenthesisLine = closingContextLine(
@@ -156,7 +144,8 @@ function detectLogMessages(
     if (
       closedParenthesisLine === -1 ||
       closedParenthesisLine < i ||
-      closedParenthesisLine >= documentNbrOfLines
+      closedParenthesisLine >= documentNbrOfLines ||
+      !hasItsOwnTags(tag, document.lineAt(closedParenthesisLine).text)
     ) {
       continue;
     }

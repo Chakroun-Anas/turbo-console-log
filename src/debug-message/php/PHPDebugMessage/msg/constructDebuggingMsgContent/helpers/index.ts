@@ -7,3 +7,4 @@ export * from './buildLogMessage';
 export * from './getEnclosingContext';
 export * from './resolveDelimiterSpacing';
 export * from './selectQuote';
+export * from './quoteText';

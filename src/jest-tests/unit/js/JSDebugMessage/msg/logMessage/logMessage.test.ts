@@ -210,6 +210,7 @@ describe('logMessage', () => {
       mockDocument,
       selectionLine,
       selectedVar,
+      undefined,
     );
     expect(namedFunctionAssignmentChecker).toHaveBeenCalledWith(
       ast,
@@ -293,20 +294,32 @@ describe('logMessage', () => {
           mockDocument,
           selectionLine,
           selectedVar,
+          6,
         );
 
         expect(result.logMessageType).toBe(type);
 
         // Check the correct signature based on checker type
-        // Checkers that use (ast, document, selectionLine, selectedVar)
+        // The checkers that need the column of the selection
         if (
+          checker === functionParameterChecker ||
+          checker === rawPropertyAccessChecker ||
+          checker === propertyMethodCallChecker
+        ) {
+          expect(checker).toHaveBeenCalledWith(
+            ast,
+            mockDocument,
+            selectionLine,
+            selectedVar,
+            6,
+          );
+        }
+        // Checkers that use (ast, document, selectionLine, selectedVar)
+        else if (
           checker === withinReturnStatementChecker ||
           checker === withinConditionBlockChecker ||
-          checker === functionParameterChecker ||
           checker === templateStringChecker ||
           checker === ternaryChecker ||
-          checker === rawPropertyAccessChecker ||
-          checker === propertyMethodCallChecker ||
           checker === wanderingExpressionChecker ||
           checker === propertyAccessAssignmentChecker
         ) {

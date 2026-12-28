@@ -25,8 +25,9 @@ export async function updateProBundle(
   }
   try {
     const proBundle = await fetchProBundle(licenseKey, proVersion);
-    writeProBundleToCache(context, licenseKey, proBundle, proVersion);
+    // Kept only once it runs: a damaged one would be run again at each start.
     await runProBundle(extensionProperties, proBundle, context);
+    writeProBundleToCache(context, licenseKey, proBundle, proVersion);
     showNotification(
       `🎉 Pro Bundle Updated v${proVersion}, reload your window please!`,
       10000,

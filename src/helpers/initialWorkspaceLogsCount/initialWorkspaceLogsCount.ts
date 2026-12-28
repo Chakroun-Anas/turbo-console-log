@@ -3,7 +3,6 @@ import path from 'path';
 import { GitIgnoreMatcher } from './GitIgnoreMatcher';
 import { collectFilesWithLogs } from './collectFilesWithLogs';
 import { ExtensionProperties, Message, GlobalStateKey } from '@/entities';
-import { writeToGlobalState } from '@/helpers';
 
 /**
  * Workspace log analytics metadata
@@ -252,7 +251,8 @@ export async function initialWorkspaceLogsCount(
       ? Math.round((totalDuplicateLogsCount / totalLogsCount) * 100)
       : 0;
 
-  // Store workspace metadata in global state for panel access
+  // Kept for the panel in the state of this window. Not in globalState: its windows share it, and
+  // VS Code can put an older copy over what was just written.
   const metadata: WorkspaceLogMetadata = {
     totalLogs: totalLogsCount,
     totalFiles: filesLogsMap.size,
@@ -265,7 +265,10 @@ export async function initialWorkspaceLogsCount(
     logTypeDistribution,
   };
 
-  writeToGlobalState(context, GlobalStateKey.WORKSPACE_LOG_METADATA, metadata);
+  void context.workspaceState.update(
+    GlobalStateKey.WORKSPACE_LOG_METADATA,
+    metadata,
+  );
 
   // Don't show badge if count is zero - wait for meaningful moment
   if (totalLogsCount === 0) {
