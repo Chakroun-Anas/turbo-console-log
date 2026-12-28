@@ -34,7 +34,11 @@ export function quoteMessage(
   selectedVar = message,
 ): string {
   const quote = selectQuote(defaultQuote, selectedVar);
-  // Only backslashes and apostrophes need escaping in PHP single-quoted strings.
-  const text = quote === "'" ? message.replace(/['\\]/g, '\\$&') : message;
+  const text = quote === "'" ? escapeSingleQuotedString(message) : message;
   return `${quote}${text}${quote}`;
+}
+
+export function escapeSingleQuotedString(value: string): string {
+  // Only backslashes and apostrophes need escaping in PHP single-quoted strings.
+  return value.replace(/['\\]/g, '\\$&');
 }
