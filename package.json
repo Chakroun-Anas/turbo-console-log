@@ -136,9 +136,12 @@
           "description": "Double quotes, single quotes or backtick"
         },
         "turboConsoleLog.logFunction": {
-          "type": "string",
+          "type": ["string", "object"],
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": "log",
-          "description": "Specify the log function to use with 'displayCustomLogMessage' command. "
+          "description": "Function for Insert Custom Log. Set a single name or map lowercase file extensions (e.g. svelte or .ts) to names. Unmatched files use the language default."
         },
         "turboConsoleLog.isTurboTelemetryEnabled": {
           "type": "boolean",

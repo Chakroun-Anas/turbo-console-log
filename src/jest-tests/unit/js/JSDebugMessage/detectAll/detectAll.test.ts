@@ -49,6 +49,29 @@ describe('detectAll', () => {
   });
 
   describe('Basic functionality', () => {
+    it('detects active and commented custom logs only for matching extensions', async () => {
+      const setting = { svelte: '$: console.log' };
+      mockFsReadFileSync.mockReturnValue(
+        '$: console.log("🚀 ~ count:", count);\n// $: console.log("🚀 ~ old:", old);',
+      );
+
+      const logs = await detectAll(
+        fs,
+        vscode,
+        'Counter.svelte',
+        setting,
+        '🚀',
+        '~',
+      );
+      expect(logs).toMatchObject([
+        { logFunction: '$: console.log', isTurboConsoleLog: true },
+        { logFunction: '$: console.log', isCommented: true },
+      ]);
+      expect(
+        await detectAll(fs, vscode, 'counter.js', setting, '🚀', '~'),
+      ).toEqual([]);
+    });
+
     it('should return empty array when no log messages are found', async () => {
       const document = makeTextDocument([
         'const x = 5;',

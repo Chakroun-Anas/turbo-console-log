@@ -131,7 +131,18 @@ Both editions are fully customizable through VS Code settings. Access via `Prefe
 
 ### Custom Logging
 
-- **`logFunction`** – Custom log function name for the "Insert Custom Log" command (default: `log`)
+Set `turboConsoleLog.logFunction` to a single function name such as `"logger.info"` or map file extensions to functions in `settings.json`.
+
+```json
+{
+  "turboConsoleLog.logFunction": {
+    "svelte": "$: console.log",
+    "ts": "logger.info"
+  }
+}
+```
+
+With this setting, **Insert Custom Log** inserts `$: console.log(...)` in Svelte components, `logger.info(...)` in TypeScript files, and the language default in other files (such as `console.log(...)` in JavaScript). Use lowercase extensions with or without a leading dot. The standard log commands keep their usual behavior.
 
 ### Notifications & Telemetry
 

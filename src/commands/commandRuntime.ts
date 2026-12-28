@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { resolveLogFunctionForFile } from '@/helpers/resolveLogFunctionForFile';
 import { ExtensionProperties } from '@/entities';
 import {
   type InsertCommandLogType,
@@ -17,7 +18,10 @@ export async function insertForSelections(
   const logFunction = resolveLogFunctionForRuntime(
     runtime.language,
     requestedLogType,
-    extensionProperties.logFunction || 'log',
+    resolveLogFunctionForFile(
+      extensionProperties.logFunction,
+      editor.document.uri.fsPath,
+    ),
   );
 
   for (let index = 0; index < editor.selections.length; index++) {

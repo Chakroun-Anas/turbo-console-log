@@ -1,3 +1,4 @@
+import { resolveLogFunctionForFile } from '@/helpers/resolveLogFunctionForFile';
 import { Message, ExtensionProperties, BracketType } from '@/entities';
 import { logMsgIndent } from '../msg/logMsgIndent';
 import { closingContextLine } from '@/utilities';
@@ -19,10 +20,7 @@ function escapeRegex(str: string): string {
  * This is Stage 1 - used internally for quick filtering before expensive operations.
  * @internal
  */
-function hasLogs(
-  sourceCode: string,
-  customLogFunction: ExtensionProperties['logFunction'],
-): boolean {
+function hasLogs(sourceCode: string, customLogFunction: string): boolean {
   const knownLogFunctions = [
     'error_log',
     'var_dump',
@@ -55,11 +53,12 @@ export async function detectAll(
   fs: typeof import('fs'),
   vscode: typeof import('vscode'),
   filePath: string,
-  customLogFunction: ExtensionProperties['logFunction'],
+  logFunction: ExtensionProperties['logFunction'],
   logMessagePrefix: ExtensionProperties['logMessagePrefix'],
   delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
 ): Promise<Message[]> {
   try {
+    const customLogFunction = resolveLogFunctionForFile(logFunction, filePath);
     // Stage 1: Fast prefilter - synchronous file read (eliminates async overhead)
     const sourceCode = fs.readFileSync(filePath, 'utf8');
 

@@ -9,6 +9,7 @@ import { makeTextEditor } from '@/jest-tests/mocks/helpers/makeTextEditor';
 import { createMockTextEditorEdit } from '@/jest-tests/mocks/helpers/createMockTextEditorEdit';
 import { makeDebugMessage } from '@/jest-tests/mocks/helpers';
 import { ExtensionProperties } from '@/entities';
+import { extensionPropertiesMock } from '@/jest-tests/mocks';
 
 // We isolate resolveDebugRuntime so we can control the resolved language while
 // still exercising the real resolveLogFunctionForRuntime mapping logic.
@@ -28,8 +29,9 @@ const mockResolveDebugRuntime = resolveDebugRuntime as jest.MockedFunction<
 function makeEditorWithSelections(
   lines: string[],
   selections: vscode.Selection[],
+  fileName?: string,
 ) {
-  const document = makeTextDocument(lines);
+  const document = makeTextDocument(lines, fileName);
   const editBuilder = createMockTextEditorEdit();
   const editor = makeTextEditor({ document, selections });
   editor.edit = jest.fn().mockImplementation((cb) => {
@@ -214,6 +216,41 @@ describe('insertForSelections', () => {
 
           expect(debugMessage.msg).toHaveBeenCalledWith(
             editBuilder, document, 'myVar', 0, 2, noProps, expectedFn,
+          );
+        },
+      );
+
+      it.each([
+        ['Counter.svelte', 'custom', '$: console.log'],
+        ['Counter.svelte', 'log', 'log'],
+        ['src/example.test.TS', 'custom', 'logger.info'],
+        ['example.js', 'custom', 'log'],
+        ['untitled', 'custom', 'log'],
+      ] as const)(
+        'uses the file extension for %s (%s)',
+        async (fileName, type, expected) => {
+          const debugMessage = makeDebugMessage();
+          stubLanguage('javascript', debugMessage);
+          const { editor, document, editBuilder } = makeEditorWithSelections(
+            ['let count = 1;'],
+            [sel(0, 4, 0, 9)],
+            fileName,
+          );
+          const props = {
+            ...extensionPropertiesMock,
+            logFunction: { svelte: '$: console.log', '.ts': 'logger.info' },
+          };
+
+          await insertForSelections(editor, props, type, 2);
+
+          expect(debugMessage.msg).toHaveBeenCalledWith(
+            editBuilder,
+            document,
+            'count',
+            0,
+            2,
+            props,
+            expected,
           );
         },
       );

@@ -75,7 +75,12 @@ export async function runProBundle(
     exports.turboConsoleLogPro || module.exports?.turboConsoleLogPro;
   if (typeof turboConsoleLogPro === 'function') {
     try {
-      await turboConsoleLogPro(extensionProperties, context);
+      // Existing Pro bundles expect a single function name for the workspace.
+      const config =
+        typeof extensionProperties.logFunction === 'string'
+          ? extensionProperties
+          : { ...extensionProperties, logFunction: 'log' };
+      await turboConsoleLogPro(config, context);
       // Capture the bundle's disposer (if any) so deactivate() can stop the
       // pre-commit IPC server cleanly.
       const disposeIPCServer =
