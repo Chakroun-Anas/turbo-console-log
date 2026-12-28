@@ -21,7 +21,8 @@
     "src/mocha-tests/files",
     "out/mocha-tests/files",
     "jest.config.ts",
-    "src/jest-tests"
+    "src/jest-tests",
+    "src/e2e-tests"
   ],
   "linterOptions": {
     "exclude": ["src/test/files/js/**"]
