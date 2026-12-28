@@ -238,7 +238,8 @@ describe('The release panel, from one window to the next', () => {
     });
 
     it('offers a reload, and says why, only when Pro already ran in this window', async () => {
-      const machine = makeFakeVsCode(PRO);
+      // Its bundle is the one of this version: an update would download another.
+      const machine = makeFakeVsCode({ ...PRO, version: VERSION });
       await openWindow(machine);
       (vscode.window.showInformationMessage as jest.Mock).mockResolvedValue(
         'Reload now',

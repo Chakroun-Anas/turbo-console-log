@@ -5,8 +5,10 @@ export const releaseNotes: Record<
     date?: Date;
   }
 > = {
-  '3.32.0': {
+  '3.33.0': {
+    // Pro users receive the new Pro bundle only when this is true.
     isPro: true,
-    date: new Date('2026-12-14'),
+    // RELEASE-DATE-3330: the day of the release, once it is known.
+    date: new Date('2026-12-31'),
   },
 };
