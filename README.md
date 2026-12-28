@@ -108,6 +108,18 @@ The free version provides intelligent log insertion in your active editor:
 
 Both editions are fully customizable through VS Code settings. Access via `Preferences > Settings` and search for "Turbo Console Log".
 
+### Exclude languages from keyboard shortcuts
+
+To free up `Ctrl+Alt+L` (`Ctrl+Option+L` on macOS) and the other default Turbo Console Log shortcuts in Java files, add this to your user or workspace `settings.json`:
+
+```json
+{
+  "turboConsoleLog.excludedLanguages": ["java"]
+}
+```
+
+Use [VS Code language IDs](https://code.visualstudio.com/docs/languages/identifiers). Changes take effect immediately. The default is `[]`, which keeps shortcuts enabled in all languages. If you exclude any languages, shortcuts become available once the extension loads your list. You can still run commands from the Command Palette in excluded languages.
+
 ### Log Message Format
 
 - **`logMessagePrefix`** – Customize the prefix (default: `🚀`)

@@ -34,6 +34,16 @@ import {
   updateProBundle,
 } from './pro/utilities';
 
+function updateExcludedLanguages(config: vscode.WorkspaceConfiguration): void {
+  // VS Code stringifies arrays in config.* context keys. Before activation,
+  // shortcuts can check for '[]'. For "not in" they need the actual array.
+  void vscode.commands.executeCommand(
+    'setContext',
+    'turboConsoleLog:excludedLanguages',
+    config.get<string[]>('excludedLanguages', []),
+  );
+}
+
 export async function activate(
   context: vscode.ExtensionContext,
 ): Promise<void> {
@@ -41,6 +51,17 @@ export async function activate(
     vscode.workspace.getConfiguration('turboConsoleLog');
   const extensionProperties: ExtensionProperties =
     getExtensionProperties(config);
+
+  updateExcludedLanguages(config);
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('turboConsoleLog.excludedLanguages')) {
+        updateExcludedLanguages(
+          vscode.workspace.getConfiguration('turboConsoleLog'),
+        );
+      }
+    }),
+  );
 
   // Create launcher view first
   const freemiumLauncherProvider = new TurboFreemiumLauncherPanel();
