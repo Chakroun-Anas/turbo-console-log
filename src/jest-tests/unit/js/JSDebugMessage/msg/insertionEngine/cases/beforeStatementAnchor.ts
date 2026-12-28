@@ -146,13 +146,13 @@ export const beforeStatementAnchorCases: InsertionEngineCase[] = [
     expectedLine: 1,
   },
   {
-    name: 'key whose value is a call logs the key name as a string, never an undeclared identifier',
+    name: 'key whose value is a call logs this call, never an undeclared identifier',
     fileExtension: '.js',
     lines: ['function f() {', '  save({', '    stamp: now(),', '  });', '}'],
     selectionLine: 2,
     variableName: 'stamp',
     expectedLine: 1,
-    expectedDeepObjectPath: '"stamp"',
+    expectedDeepObjectPath: 'now()',
   },
   {
     name: 'key with a multi-line value logs the value joined on one line',

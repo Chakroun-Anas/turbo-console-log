@@ -3,20 +3,19 @@ import { readFromGlobalState } from './readFromGlobalState';
 import { writeToGlobalState } from './writeToGlobalState';
 import { GlobalStateKey } from '@/entities';
 
-export const RELEASE_PANEL_VERSIONS = ['3.31.0'];
+export const RELEASE_PANEL_VERSIONS = ['3.33.0'];
 
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
-// Purely local decision — no backend round-trip. The panel is re-shown once
-// per version whenever the local guard is missing (fresh install, lost/reset
-// state, reinstall). Revealing the panel re-writes the guard (TurboReleasePanel),
-// so this self-heals without needing the server to assert "already shown".
+// Purely local decision, no backend round-trip. The panel is shown once per
+// version, as long as the local guard is missing: after an update, or when the
+// state was lost. A first install sets the guard at once
+// (traceExtensionVersionHistory), and so does opening the panel
+// (TurboReleasePanel).
 //
-// Also auto-expires 3 days after this user's first exposure to a version's
-// release panel (mirrors the pattern in updateUserActivityStatus.ts). Without
-// this, a user who never opens or dismisses the panel would have it hijack
-// the freemium/Pro panels (isNewRelease hides both, per package.json's `when`
-// clauses) on every activation indefinitely.
+// It also expires 3 days after this user first saw a version's release icon.
+// Without this, the icon would stay in place of the freemium launcher until the
+// user opens it (isNewRelease hides the launcher, see `when` in package.json).
 export async function shouldShowReleasePanel(
   context: vscode.ExtensionContext,
   version: string,

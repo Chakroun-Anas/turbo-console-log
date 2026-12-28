@@ -1,12 +1,17 @@
 import * as vscode from 'vscode';
 import axios from 'axios';
 import { getDynamicHtml } from './TurboProShowcasePanel/html/getDynamicHtml';
-import { DynamicFreemiumPanel } from './TurboProShowcasePanel/types';
+import {
+  DynamicFreemiumPanel,
+  DynamicFreemiumPanelContent,
+} from './TurboProShowcasePanel/types';
 import { createTelemetryService } from '../telemetry/telemetryService';
 import { writeToGlobalState } from '../helpers/writeToGlobalState';
 import { GlobalStateKey } from '@/entities';
 import { isTestMode } from '@/runTime';
+import { isProUser } from '../helpers/isProUser';
 import { RELEASE_PANEL_FALLBACK_CONTENT } from './releasePanelFallbackContent';
+import { splitReleasePanelContent } from './releasePanelContent';
 
 const TURBO_WEBSITE_BASE_URL = isTestMode()
   ? 'http://localhost:3000'
@@ -14,6 +19,12 @@ const TURBO_WEBSITE_BASE_URL = isTestMode()
 
 export class TurboReleasePanel implements vscode.WebviewViewProvider {
   public static readonly viewType = 'turboConsoleLogReleasePanel';
+
+  /**
+   * Whether the user opened the panel with "What's New", rather than with the
+   * icon shown after an update.
+   */
+  public isOpenedOnDemand = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -39,21 +50,26 @@ export class TurboReleasePanel implements vscode.WebviewViewProvider {
           );
           break;
         }
+        case 'activatePro':
+          await vscode.commands.executeCommand(
+            'turboConsoleLog.activateTurboProBundle',
+          );
+          break;
         case 'dismiss':
-          // Bypass the release panel — reveal the normal Turbo views again.
-          // No guard write needed: resolveWebviewView already attempted it, so
-          // healthy stores are set and broken stores would fail identically.
+          // "Got it": the release icon goes and Turbo's normal icon is back. No
+          // guard write needed: resolveWebviewView already attempted it.
           await vscode.commands.executeCommand(
             'setContext',
             'turboConsoleLog:isNewRelease',
             false,
           );
-          // isNewRelease=false re-satisfies the main container's `when` clauses;
-          // bring that container forward so its content is revealed in place
-          // instead of the now-empty release container collapsing.
-          await vscode.commands.executeCommand(
-            'workbench.view.extension.turboConsoleLogProPanelContainer',
-          );
+          // After an update nothing else opens. VS Code cannot tell which side
+          // bar was open before "What's New", so that one goes back to Turbo's.
+          if (this.isOpenedOnDemand) {
+            await vscode.commands.executeCommand(
+              'workbench.view.extension.turboConsoleLogProPanelContainer',
+            );
+          }
           break;
       }
     });
@@ -77,52 +93,58 @@ export class TurboReleasePanel implements vscode.WebviewViewProvider {
       }
     });
 
+    webviewView.webview.html = await this.getReleaseHtml();
+  }
+
+  /**
+   * Release notes for everyone, then the offer of the moment for free users.
+   * The website already answers according to `isPro`, but the panel does not
+   * rely on it: a promotion sent to a Pro user is not displayed.
+   */
+  private async getReleaseHtml(): Promise<string> {
+    const isPro = isProUser(this.context);
+    let { variant, content } = await this.fetchContent(isPro);
+    let { notes, promotions } = splitReleasePanelContent(content);
+    if (notes.length === 0) {
+      variant = 'fallback';
+      content = RELEASE_PANEL_FALLBACK_CONTENT[this.version] ?? [];
+      ({ notes, promotions } = splitReleasePanelContent(content));
+    }
+    if (notes.length === 0) return this.getEmptyHtml();
+
+    createTelemetryService().reportReleasePanelShown(variant, this.version);
+    return getDynamicHtml(
+      {
+        tooltip: `What's New in Turbo Console Log v${this.version}`,
+        date: new Date().toISOString(),
+        content: notes,
+      },
+      variant,
+      { dismissible: true, promotions: isPro ? [] : promotions },
+    );
+  }
+
+  /** What the website answers, or no content when it does not. */
+  private async fetchContent(isPro: boolean): Promise<{
+    variant: string;
+    content: Array<DynamicFreemiumPanelContent>;
+  }> {
+    const nothing = { variant: 'fallback', content: [] };
     try {
-      const response = await axios.get<{
+      const { data } = await axios.get<{
         variant: string;
         version: string;
         content: DynamicFreemiumPanel['content'];
         isDeactivated: boolean;
       }>(`${TURBO_WEBSITE_BASE_URL}/api/releasePanel`, {
-        params: { version: this.version },
+        params: { version: this.version, isPro },
         timeout: 8000,
       });
-
-      const { variant, content, isDeactivated } = response.data;
-
-      if (isDeactivated || !content || content.length === 0) {
-        webviewView.webview.html = this.getEmptyHtml();
-        return;
-      }
-
-      const dynamicPanel: DynamicFreemiumPanel = {
-        tooltip: `Turbo Console Log v${this.version} — What's New`,
-        date: new Date().toISOString(),
-        content,
-      };
-
-      webviewView.webview.html = getDynamicHtml(dynamicPanel, variant, {
-        dismissible: true,
-      });
-
-      const telemetryService = createTelemetryService();
-      telemetryService.reportReleasePanelShown(variant, this.version);
+      return data.isDeactivated || !Array.isArray(data.content)
+        ? nothing
+        : { variant: data.variant, content: data.content };
     } catch {
-      const fallbackContent = RELEASE_PANEL_FALLBACK_CONTENT[this.version];
-      if (fallbackContent) {
-        const fallbackPanel: DynamicFreemiumPanel = {
-          tooltip: `Turbo Console Log v${this.version} — What's New`,
-          date: new Date().toISOString(),
-          content: fallbackContent,
-        };
-        webviewView.webview.html = getDynamicHtml(fallbackPanel, 'fallback', {
-          dismissible: true,
-        });
-        const telemetryService = createTelemetryService();
-        telemetryService.reportReleasePanelShown('fallback', this.version);
-      } else {
-        webviewView.webview.html = this.getEmptyHtml();
-      }
+      return nothing;
     }
   }
 
@@ -159,7 +181,7 @@ export class TurboReleasePanel implements vscode.WebviewViewProvider {
         <body>
           <div class="message">
             <p>Release notes coming soon for v${this.version}.</p>
-            <button class="dismiss" onclick="dismiss()" title="Return to Turbo Console Log">✕ Bypass</button>
+            <button class="dismiss" onclick="dismiss()" title="Close the release notes">Got it</button>
           </div>
           <script>
             const vscode = acquireVsCodeApi();

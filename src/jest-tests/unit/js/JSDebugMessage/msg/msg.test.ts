@@ -162,6 +162,7 @@ describe('msg', () => {
         tabSize,
         extensionProperties,
         'log',
+        6,
       );
 
       // Verify the orchestration flow
@@ -170,6 +171,7 @@ describe('msg', () => {
         mockDocument,
         lineOfSelectedVar,
         selectedVar,
+        6,
       );
       expect(mockLogMessageLine).toHaveBeenCalledWith(
         expect.any(Object), // AST
@@ -177,6 +179,7 @@ describe('msg', () => {
         lineOfSelectedVar,
         selectedVar,
         mockLogMsg,
+        6,
       );
       expect(mockLogMsgIndent).toHaveBeenCalledWith(
         mockDocument,
@@ -194,6 +197,7 @@ describe('msg', () => {
         mockDocument,
         lineOfSelectedVar,
         selectedVar,
+        6, // selectionColumn
       );
       expect(mockInsertDebugMessage).toHaveBeenCalledWith(
         mockDocument,
@@ -262,6 +266,7 @@ describe('msg', () => {
         mockDocument,
         lineOfSelectedVar,
         selectedVar,
+        undefined, // selectionColumn
       );
       expect(mockPerformTransformation).toHaveBeenCalledWith(
         expect.any(Object), // AST
@@ -273,6 +278,7 @@ describe('msg', () => {
           addSemicolonInTheEnd: true,
           tabSize: 2,
         },
+        undefined, // selectionColumn
       );
       expect(mockApplyTransformedCode).toHaveBeenCalledWith(
         mockDocument,
@@ -332,6 +338,7 @@ describe('msg', () => {
         1,
         {},
         'log',
+        undefined, // selectionOffset
       );
     });
 
@@ -368,6 +375,7 @@ describe('msg', () => {
         1,
         {},
         'log',
+        undefined, // selectionOffset
       );
     });
   });
@@ -428,6 +436,7 @@ describe('msg', () => {
         mockLineOfLogMsg,
         {},
         'log',
+        undefined, // selectionOffset
       );
     });
   });

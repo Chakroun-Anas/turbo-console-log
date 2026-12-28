@@ -2,6 +2,78 @@
 
 All notable changes to the "turbo-console-log" extension will be documented in this file.
 
+## [3.33.0] - 2026-12-28
+
+### 🎯 86 Fixes in Turbo Core, 20 in Turbo Pro
+
+**We went looking for our own bugs.** Turbo inserted 3.3 million logs in 45 real projects, and we checked every one: is the file still valid, does the variable exist there, does the log print what was selected, does the label name the right function. Each bug became a failing test before it became a fix. Read the full story, with every fix and its code before and after, in the [v3.33.0 article](https://www.turboconsolelog.io/articles/release-3330).
+
+#### 🐛 Turbo Core: JavaScript and TypeScript
+
+- **More files are read**: generic arrow functions in `.tsx` files, `declare global` blocks, decorators below a type, Flow types, CommonJS files that use a reserved word as a name, Astro pages with a `return` at the top.
+- **Your code stays valid**: the log stays out of JSX props, objects, lists, class bodies, enums, parameter lists and the head of a loop, and goes to the closest line that can hold it.
+- **The log runs at the right moment**: after an assignment in a condition, a loop or a destructuring, never before a declaration, and never after a `return`. In Svelte, the log of a reactive value is reactive too.
+- **The log stays with its variable**: in its callback, its loop or its `catch`, also when another variable has the same name. Turbo opens a short arrow function, or adds braces to a loop, when the log needs them.
+- **The log prints what you selected**: the whole path of a property, such as `event.target.files`, with `?.` when your code checks the object first, and brackets for keys such as `badges['in-progress']`.
+- **Your program behaves the same**: directives such as `'use server'` stay first, `@ts-ignore` keeps its line, and a semicolon is added where the next line needs one.
+- **Labels name the right place**: private methods, methods of an object, and functions written as a key, such as `onClick`. With `includeLineNum` on, the number is the line of the log.
+
+#### 🐛 Turbo Core: PHP
+
+- **More files are read**: files that use `print`, and the syntax of PHP 8.4.
+- **Labels show the name of the variable**: `$` is escaped, so PHP prints it as text.
+- **The log goes in the right block**: with an `elseif`, a `match`, a `switch`, a multi-line call, an arrow function or a function written on one line.
+- **PHP inside HTML**: the log gets its own PHP tags, and the commands that comment, uncomment and delete logs know them.
+
+#### 🐛 Turbo Core: Python
+
+- **The log goes in the right block**: after a header that ends with a comment or covers several lines, under the docstring of a function, before a `raise`, and out of the signature of a decorated function.
+- **The log runs at the right moment**: after the assignment of a variable with a type, and after a block written on one line.
+- **The log prints what you selected**: the whole path of a property, such as `user.profile`.
+- **Only logs are logs**: a variable named like your log function, as in `log = logging.getLogger(__name__)`, is no longer counted, commented, deleted or corrected as a log.
+
+#### 🐛 Turbo Core: Every Language
+
+- **No place for a log? Turbo tells you why** and leaves your code as it is, for example with a type, or a variable that only exists in a comprehension.
+- **The log count follows your `.gitignore` files**: those of every folder of the workspace, and on Windows too.
+- **Turbo's panel keeps its figures**: they no longer go missing, and they are always those of the project open in the window.
+
+### 🚀 20 Fixes in Turbo Pro
+
+#### 🌲 Logs Tree
+
+- Windows: the tree lists the logs of a file as soon as you open the project, without waiting for you to save the file, and your `.gitignore` files apply.
+- Several folders in one workspace: the `.gitignore` files of every folder apply, and not only those of the first one.
+- Many uncommitted files: when VS Code starts, your Pro panels show right away, without waiting for Git to compare the changed files one by one. An older reading of your Git changes no longer replaces a newer one.
+- Switching branches with nothing to commit: the tree shows the logs of the new branch, and no longer keeps those of the previous one.
+- Expand All: it opens the folders inside your folders too, and no longer stops at the first level.
+- A broken symlink in a folder no longer keeps the folder closed.
+- Workspace folders whose names start the same way, such as `shop` and `shop-admin`: each is listed only when it has logs of its own.
+- Python logs show their content in the search results.
+- Search reads a log to its end, and not only its first 60 characters.
+- A custom log function is listed once in the filters and in the cleanup settings.
+
+#### 🧹 Cleanup and Commands
+
+- Commits from a terminal: commit cleanup also removes your logs with `git add && git commit`, `git commit -a` and `git commit <file>`.
+- A project with its own pre-commit hook: commit cleanup runs before your team's checks, so a hook that ends early no longer skips it, and a check that fails still refuses the commit. A hook that is not a shell script is left as it is, and Turbo tells you so.
+- Logs written on several lines: when you comment them and then uncomment them, each line keeps its indentation.
+- Files you hid from the tree: a command that you run on their folder leaves their logs alone.
+
+#### 👑 Activation
+
+- A damaged download of Turbo Pro is replaced from the repair panel, and only a download that works is kept.
+- Turbo Pro is announced as activated once it runs.
+
+### ✨ Release Notes First
+
+- The release panel starts with what's new in Turbo. Open it whenever you like, from the **What's New** button at the top of Turbo's panel.
+- The badge of the release icon no longer comes back after **Got it**.
+- When you activate Turbo Pro, your Pro panel opens by itself.
+- To activate Turbo Pro, run **Activate Turbo Pro Bundle** from the Command Palette.
+
+---
+
 ## [3.32.0] - 2026-12-14
 
 **Turbo Investigation**. Our new VS Code extension. It records every change across all the Git repositories of your workspace, from you or your AI agents, and you review them file by file before you commit. It launches in mid January 2027, and the first year can be pre-ordered until 14 January: [see Turbo Investigation](https://www.turboconsolelog.io/turbo-investigation?event=ti-presale&variant=changelog). It has its own icon in the side bar until 14 January. Log insertion, cleanup and Turbo Pro do not change in this release.

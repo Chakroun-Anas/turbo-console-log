@@ -120,14 +120,14 @@ function detectLogMessages(
   const messages: Message[] = [];
   const documentNbrOfLines: number = document.lineCount;
 
-  // Pattern for active logs: console.log(...)
+  // Pattern for active logs: console.log(...), or $: console.log(...) in Svelte
   const activeLogPattern = new RegExp(
-    `^\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*(?:\\$:\\s*)?(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
   );
 
   // Pattern for commented logs: // console.log(...)
   const commentedLogPattern = new RegExp(
-    `^\\s*//\\s*(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
+    `^\\s*//\\s*(?:\\$:\\s*)?(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
   );
 
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));

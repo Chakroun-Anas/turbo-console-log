@@ -3,6 +3,10 @@
  */
 
 import type { ExtensionProperties } from '@/entities';
+import {
+  quoteText,
+  selectQuote,
+} from '../constructDebuggingMsgContent/helpers';
 import { getLogFunction } from '../helpers/getLogFunction';
 
 const WRAPPER_OFFSET = 16;
@@ -25,11 +29,14 @@ export function constructDebuggingMsg(
   // Construct wrapping message if enabled.
   // PHP statements always end with a semicolon (omitting it is a syntax error),
   // so the wrapper lines terminate with ';' regardless of `addSemicolonInTheEnd`.
-  const wrappingMsg = `${getLogFunction(logFunction)}(${extensionProperties.quote}${
-    extensionProperties.logMessagePrefix
-  } ${'-'.repeat(debuggingMsgContent.length - WRAPPER_OFFSET)}${
-    extensionProperties.logMessagePrefix
-  }${extensionProperties.quote});`;
+  const { logMessagePrefix, quote } = extensionProperties;
+  const border = quoteText(
+    `${logMessagePrefix} ${'-'.repeat(
+      debuggingMsgContent.length - WRAPPER_OFFSET,
+    )}${logMessagePrefix}`,
+    selectQuote(quote, logMessagePrefix),
+  );
+  const wrappingMsg = `${getLogFunction(logFunction)}(${border});`;
 
   const debuggingMsg: string = extensionProperties.wrapLogMessage
     ? `${spacesBeforeMsg}${wrappingMsg}\n${spacesBeforeMsg}${debuggingMsgContent}\n${spacesBeforeMsg}${wrappingMsg}`

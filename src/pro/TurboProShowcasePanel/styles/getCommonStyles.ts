@@ -21,6 +21,28 @@ export function getCommonStyles(): string {
         .info-color { color: #48BFE3; font-weight: bold; }
         .container { max-width: 800px; margin: 0 auto; padding: 16px; }
 
+        /* The line that opens the release panel */
+        .whats-new {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          width: 100%;
+          margin-bottom: 16px;
+          padding: 10px 14px;
+          background: rgba(72, 191, 227, 0.12);
+          color: #ffffff;
+          border: 1px solid #48BFE3;
+          border-radius: 8px;
+          cursor: pointer;
+          font-family: inherit;
+          font-size: 13px;
+          font-weight: bold;
+          text-align: left;
+        }
+        .whats-new:hover { background: rgba(72, 191, 227, 0.25); }
+        .whats-new:focus-visible { outline: 2px solid #FFC947; outline-offset: 2px; }
+
         /* Dynamic Content Styles */
         .dynamic-content {
           margin-bottom: 24px;

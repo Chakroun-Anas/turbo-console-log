@@ -1,28 +1,38 @@
-import { TextDocument, Position } from 'vscode';
+import { TextDocument } from 'vscode';
 import {
+  findAssignmentStatement,
+  findEnclosingStatement,
   findObjectLiteralKey,
+  findPropertyAccessByName,
   ifBodyFirstLine,
   isInStatementHead,
   isProperty,
   isVariableDeclaration,
+  selectionStart,
   statementLines,
   walk,
   type AcornNode,
+  type MemberExpression,
   type ObjectLiteralKey,
   type VariableDeclaration,
 } from '../../acorn-utils';
+import { statementLogLine } from './expressionLogLine';
 
 export function rawPropertyAccessLine(
   ast: AcornNode,
   document: TextDocument,
   selectionLine: number,
   variableName: string,
+  selectionColumn?: number,
 ): number {
-  const lineText = document.lineAt(selectionLine).text;
-  const charIndex = lineText.indexOf(variableName);
-  if (charIndex === -1) return selectionLine + 1;
+  const offsetStart = selectionStart(
+    document,
+    selectionLine,
+    variableName,
+    selectionColumn,
+  );
+  if (offsetStart === undefined) return selectionLine + 1;
 
-  const offsetStart = document.offsetAt(new Position(selectionLine, charIndex));
   const offsetEnd = offsetStart + variableName.length;
 
   const objectKey = findObjectLiteralKey(
@@ -33,6 +43,15 @@ export function rawPropertyAccessLine(
   );
   const keyLine = objectKey && objectKeyLine(ast, document, objectKey);
   if (keyLine !== undefined) return keyLine;
+
+  const access = findPropertyAccessByName(
+    ast,
+    document,
+    selectionLine,
+    variableName,
+    selectionColumn,
+  );
+  if (access) return propertyAccessLine(ast, document, selectionLine, access);
 
   return containingDeclarationLine(
     ast,
@@ -79,8 +98,33 @@ function objectKeyLine(
 }
 
 /**
- * Fallback for property accesses (and keys with no statement in their function
- * scope): after the variable declaration that contains the property.
+ * Where a property read or written on its own is logged: after the statement
+ * that writes to it, otherwise where any expression goes in its statement.
+ */
+function propertyAccessLine(
+  ast: AcornNode,
+  document: TextDocument,
+  selectionLine: number,
+  access: MemberExpression,
+): number {
+  const code = document.getText();
+  const assignment = findAssignmentStatement(
+    ast,
+    code,
+    selectionLine,
+    code.slice(access.start, access.end),
+  );
+  if (assignment && assignment.expression.left.start === access.start) {
+    return statementLines(ast, document, assignment).after;
+  }
+  const enclosing = findEnclosingStatement(ast, access);
+  return enclosing
+    ? statementLogLine(ast, document, enclosing, access)
+    : selectionLine + 1;
+}
+
+/**
+ * Fallback for keys with no statement in their function scope: after the variable declaration that contains the property.
  */
 function containingDeclarationLine(
   ast: AcornNode,

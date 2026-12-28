@@ -7,6 +7,8 @@ export function activateReleaseLauncherMode(
   const visibilityDisposable = releaseLauncherView.onDidChangeVisibility(
     (e: vscode.TreeViewVisibilityChangeEvent) => {
       if (!e.visible) return;
+      // Seen: VS Code would show it again each time "What's New" brings the icon back.
+      releaseLauncherView.badge = undefined;
       vscode.commands.executeCommand(
         'setContext',
         'turboConsoleLog:isReleaseLauncherMode',

@@ -35,15 +35,21 @@ export async function insertForSelections(
       continue;
     }
 
+    const { start } = editor.document.getText(selection)
+      ? selection
+      : (rangeUnderCursor ?? selection);
+    const line = selection.active.line;
+
     await editor.edit((editBuilder) => {
       runtime.debugMessage.msg(
         editBuilder,
         editor.document,
         selectedVar,
-        selection.active.line,
+        line,
         tabSize,
         extensionProperties,
         logFunction,
+        start.line === line ? start.character : undefined,
       );
     });
   }

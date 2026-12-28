@@ -58,6 +58,9 @@ export function walk(
         | import('./types').Closure;
       funcNode.arguments.forEach((arg) => walk(arg, visitor, node));
       if (funcNode.body) walk(funcNode.body, visitor, node);
+      if ('shortBody' in funcNode) {
+        walk(funcNode.shortBody as PHPNode, visitor, node);
+      }
       if ('uses' in funcNode && funcNode.uses) {
         funcNode.uses.forEach((use) => walk(use, visitor, node));
       }
@@ -189,9 +192,7 @@ export function walk(
       break;
 
     case 'print':
-      (node as import('./types').Print).arguments.forEach((arg) =>
-        walk(arg, visitor, node),
-      );
+      walk((node as import('./types').Print).expression, visitor, node);
       break;
 
     case 'expressionstatement':
@@ -227,9 +228,15 @@ export function walk(
     case 'number':
     case 'boolean':
     case 'null':
+    case 'useitem':
+      break;
+
+    // The type and the default value are not code that runs here
     case 'parameter':
     case 'property':
-    case 'useitem':
+      (
+        node as import('./types').Parameter | import('./types').Property
+      ).hooks?.forEach((hook) => walk(hook, visitor, node));
       break;
 
     default: {

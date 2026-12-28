@@ -2,7 +2,9 @@ import type { TextDocument } from 'vscode';
 import type { PythonProgram } from '../python-parser-utils/types';
 import {
   findStatementAtLine,
+  firstSuiteChild,
   offsetToLine,
+  suiteWithTopAt,
 } from '../python-parser-utils/walk';
 
 function firstNonWhitespaceIndex(text: string): number {
@@ -20,6 +22,15 @@ export function logMsgIndent(
   selectedVarLine: number,
   logMsgLine: number,
 ): string {
+  // At the top of a body, the indentation is the one of the body: the line of
+  // the log may be a blank one, under a docstring.
+  const body = suiteWithTopAt(program, selectedVarLine, logMsgLine);
+  const first = body && firstSuiteChild(program, body);
+  if (first) {
+    const firstLine = offsetToLine(program, first.from);
+    return leadingWhitespace(document.lineAt(firstLine).text);
+  }
+
   // Reference indentation comes from the *first line of the statement* that
   // contains the selection — not the raw selection line. When a variable is
   // selected on a continuation line of a multi-line statement (e.g. inside a

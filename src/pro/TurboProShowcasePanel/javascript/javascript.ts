@@ -19,6 +19,18 @@ export function getJavaScript(): string {
           });
         }
 
+        function showReleasePanel() {
+          vscode.postMessage({
+            command: 'showReleasePanel'
+          });
+        }
+
+        function activatePro() {
+          vscode.postMessage({
+            command: 'activatePro'
+          });
+        }
+
         function trackCtaClick(ctaType, ctaText, ctaUrl) {
           vscode.postMessage({
             command: 'trackCtaClick',

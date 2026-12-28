@@ -27,7 +27,7 @@ export function run(): Promise<void> {
           if (failures > 0) {
             e(new Error(`${failures} tests failed.`));
           } else {
-            process.exit();
+            c();
           }
         });
       } catch (err) {

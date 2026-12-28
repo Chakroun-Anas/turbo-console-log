@@ -13,6 +13,7 @@ export const pythonDebugMessage: DebugMessage = {
     tabSize: number,
     extensionProperties: ExtensionProperties,
     logFunction: string,
+    selectionColumn?: number,
   ): void {
     msg(
       textEditor,
@@ -22,6 +23,7 @@ export const pythonDebugMessage: DebugMessage = {
       tabSize,
       extensionProperties,
       logFunction,
+      selectionColumn,
     );
   },
   async detectAll(

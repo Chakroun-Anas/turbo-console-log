@@ -117,6 +117,8 @@ export interface Parameter extends PHPNode {
   variadic?: boolean;
   nullable?: boolean;
   readonly?: boolean;
+  /** The hooks of the property a constructor declares (PHP 8.4). */
+  hooks?: PHPNode[];
 }
 
 export interface Block extends PHPNode {
@@ -158,6 +160,16 @@ export interface Property extends PHPNode {
   nullable?: boolean;
   type?: PHPNode | null;
   readonly?: boolean;
+  /** The `get` and `set` of a property that has some (PHP 8.4). */
+  hooks?: PHPNode[];
+}
+
+/** A `get => …` or a `set => …` of a property. */
+export interface ShortHook extends PHPNode {
+  kind: 'method';
+  hook: { property: string; name: string };
+  arguments: Parameter[];
+  shortBody: PHPNode;
 }
 
 export interface PropertyStatement extends PHPNode {
@@ -282,7 +294,7 @@ export interface Echo extends PHPNode {
 
 export interface Print extends PHPNode {
   kind: 'print';
-  arguments: PHPNode[];
+  expression: PHPNode;
 }
 
 export interface ExpressionStatement extends PHPNode {

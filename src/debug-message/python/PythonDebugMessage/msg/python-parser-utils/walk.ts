@@ -1,4 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
+import { isWalrus } from '../oneLineBlock/boundNames';
 import type { PythonProgram } from './types';
 
 /** Convert a 0-based line number to its character offset in the source. */
@@ -72,10 +73,7 @@ export function findChild(
 /**
  * Collect all children of `node` with the given type name.
  */
-export function findChildren(
-  node: SyntaxNode,
-  typeName: string,
-): SyntaxNode[] {
+export function findChildren(node: SyntaxNode, typeName: string): SyntaxNode[] {
   const results: SyntaxNode[] = [];
   let child = node.firstChild;
   while (child) {
@@ -97,37 +95,106 @@ export function afterStatementEndLine(
   return stmt ? offsetToLine(program, stmt.to - 1) + 1 : selectionLine + 1;
 }
 
-/** First non-`:` child of a suite (Body / MatchBody), or null. */
-function firstSuiteStatement(suite: SyntaxNode): SyntaxNode | null {
+/**
+ * First child of a suite (Body / MatchBody) that has a line of its own: not the
+ * `:`, nor a comment on the line of the `:`, which belongs to the header.
+ */
+export function firstSuiteChild(
+  program: PythonProgram,
+  suite: SyntaxNode,
+): SyntaxNode | null {
+  const headerLine = offsetToLine(program, suite.from);
   let child = suite.firstChild;
   while (child) {
-    if (child.type.name !== ':') return child;
+    const isInHeader =
+      child.type.name === ':' ||
+      (child.type.name === 'Comment' &&
+        offsetToLine(program, child.from) === headerLine);
+    if (!isInHeader) return child;
     child = child.nextSibling;
   }
   return null;
 }
 
+/** Whether `child`, the first statement of the suite of `owner`, documents it. */
+function isDocstring(owner: SyntaxNode | null, child: SyntaxNode): boolean {
+  return (
+    ['FunctionDefinition', 'ClassDefinition'].includes(
+      owner?.type.name ?? '',
+    ) &&
+    child.type.name === 'ExpressionStatement' &&
+    ['String', 'ContinuedString'].includes(child.firstChild?.type.name ?? '')
+  );
+}
+
 /**
- * Within `root`, find the suite node whose leading `:` token sits on `line` —
- * i.e. the body of a clause whose header (`with … as x:`, `except … as e:`,
- * `case …:`) is on that line. Pre-order, returns the first match.
+ * The 0-based line where a log goes at the top of a suite: its first line, or
+ * the one under the docstring, which only documents when it stays the first
+ * statement (comments may be above it). Null when the suite has nothing in it.
  */
-function findSuiteWithColonOnLine(
+function topOfSuiteLine(
+  program: PythonProgram,
+  suite: SyntaxNode,
+): number | null {
+  const first = firstSuiteChild(program, suite);
+  if (!first) return null;
+  let statement: SyntaxNode | null = first;
+  while (statement?.type.name === 'Comment') statement = statement.nextSibling;
+  return statement && isDocstring(suite.parent, statement)
+    ? offsetToLine(program, statement.to - 1) + 1
+    : offsetToLine(program, first.from);
+}
+
+/**
+ * The suite of the statement on `headerLine` whose top is `logLine`, or null
+ * when a log on that line is not at the top of one.
+ */
+export function suiteWithTopAt(
+  program: PythonProgram,
+  headerLine: number,
+  logLine: number,
+): SyntaxNode | null {
+  const stmt = findStatementAtLine(program, headerLine);
+  const body = stmt && findChild(stmt, 'Body');
+  return body &&
+    offsetToLine(program, body.from) >= headerLine &&
+    topOfSuiteLine(program, body) === logLine
+    ? body
+    : null;
+}
+
+/**
+ * Within `root`, find the suite of the clause whose header is on `line`: the
+ * header of `with … as x:`, `except … as e:` or `case …:` starts after the
+ * suite before it and stops at the `:`. Pre-order, returns the first match.
+ */
+function findSuiteOfHeader(
   program: PythonProgram,
   root: SyntaxNode,
   line: number,
 ): SyntaxNode | null {
-  const first = root.firstChild;
-  if (
-    first &&
-    first.type.name === ':' &&
-    offsetToLine(program, first.from) === line
-  ) {
-    return root;
+  const isSuite = ['Body', 'MatchBody'].includes(root.type.name);
+  if (isSuite && root.firstChild?.type.name === ':') {
+    // A `def` or a `class` over several lines reads its values out of its suite
+    const isDefinition = /^(Function|Class)Definition$/.test(
+      root.parent?.type.name ?? '',
+    );
+    let header = root;
+    while (
+      !isDefinition &&
+      header.prevSibling &&
+      !header.prevSibling.type.name.endsWith('Body')
+    ) {
+      header = header.prevSibling;
+    }
+    const isInHeader =
+      offsetToLine(program, header.from) <= line &&
+      line <= offsetToLine(program, root.from);
+    if (isInHeader) return root;
   }
   let child = root.firstChild;
   while (child) {
-    const found = findSuiteWithColonOnLine(program, child, line);
+    const found = findSuiteOfHeader(program, child, line);
     if (found) return found;
     child = child.nextSibling;
   }
@@ -142,6 +209,7 @@ function findSuiteWithColonOnLine(
  *  - a variable bound by a clause header on the selection line — `with … as`,
  *    `except … as`, a `case` pattern — log INSIDE that clause's suite, not after
  *    the whole statement (which would be out of scope / a NameError).
+ *  - `raise`: nothing runs after it, so log BEFORE it, like a `return`.
  */
 export function wanderingExpressionLine(
   program: PythonProgram,
@@ -150,6 +218,10 @@ export function wanderingExpressionLine(
   const stmt = findStatementAtLine(program, selectionLine);
   if (!stmt) return selectionLine + 1;
 
+  if (stmt.type.name === 'RaiseStatement') {
+    return offsetToLine(program, stmt.from);
+  }
+
   if (
     stmt.type.name === 'MatchStatement' &&
     offsetToLine(program, stmt.from) === selectionLine
@@ -157,21 +229,20 @@ export function wanderingExpressionLine(
     return offsetToLine(program, stmt.from);
   }
 
-  const suite = findSuiteWithColonOnLine(program, stmt, selectionLine);
+  const suite = findSuiteOfHeader(program, stmt, selectionLine);
   if (suite) {
-    const target = firstSuiteStatement(suite);
-    if (target) return offsetToLine(program, target.from);
+    const top = topOfSuiteLine(program, suite);
+    if (top !== null) return top;
   }
 
   return afterStatementEndLine(program, selectionLine);
 }
 
 /**
- * Return the 0-based line of the first real statement inside the given node's
- * `Body` (a `FunctionDefinition`, `ForStatement`, etc.), skipping the leading
- * `:` token that Lezer places as the Body's first child. Used to insert a log
- * at the top of a function/loop body. Falls back to the line after the node's
- * header when no body statement is found.
+ * Return the 0-based line at the top of the given node's `Body` (a
+ * `FunctionDefinition`, `ForStatement`, etc.), under the docstring if there is
+ * one. Used to insert a log at the top of a function/loop body. Falls back to
+ * the line after the node's header when the body is empty.
  */
 export function firstBodyStatementLine(
   program: PythonProgram,
@@ -179,29 +250,22 @@ export function firstBodyStatementLine(
 ): number {
   const headerLine = offsetToLine(program, stmt.from);
   const body = findChild(stmt, 'Body');
-  if (body) {
-    let child = body.firstChild;
-    while (child) {
-      if (child.type.name !== ':') {
-        const childLine = offsetToLine(program, child.from);
-        // Single-line suite (e.g. `def f(x): return x`): the body sits on the
-        // header line itself, so there is no separate line to insert into.
-        // Fall back to after the statement rather than ABOVE the header (which
-        // would reference a not-yet-in-scope name).
-        if (childLine === headerLine) {
-          return offsetToLine(program, stmt.to - 1) + 1;
-        }
-        return childLine;
-      }
-      child = child.nextSibling;
-    }
+  const first = body && firstSuiteChild(program, body);
+  if (!body || !first) return headerLine + 1;
+
+  // Single-line suite (e.g. `def f(x): return x`): the body sits on the header
+  // line itself, so there is no separate line to insert into. Fall back to
+  // after the statement rather than ABOVE the header (which would reference a
+  // not-yet-in-scope name).
+  if (offsetToLine(program, first.from) === offsetToLine(program, body.from)) {
+    return offsetToLine(program, stmt.to - 1) + 1;
   }
-  return headerLine + 1;
+  return topOfSuiteLine(program, body) ?? headerLine + 1;
 }
 
 /**
  * Returns true if the condition of an if/while statement contains a walrus
- * assignment (`:=`, a `NamedExpression`). Such a name is bound *during* condition
+ * assignment (`:=`). Such a name is bound *during* condition
  * evaluation — like a loop variable — so a log referencing it must be inserted
  * inside the body, never before the statement (which would be a NameError). The
  * search is bounded to the condition (before the Body) so a walrus that appears
@@ -214,7 +278,7 @@ export function conditionContainsWalrus(stmt: SyntaxNode): boolean {
     let child = node.firstChild;
     while (child) {
       if (child.from >= bound) break;
-      if (child.type.name === 'NamedExpression') return true;
+      if (isWalrus(child)) return true;
       if (search(child)) return true;
       child = child.nextSibling;
     }

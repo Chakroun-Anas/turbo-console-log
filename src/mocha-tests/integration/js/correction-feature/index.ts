@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import Mocha, { it, describe } from 'mocha';
 import { expect } from 'chai';
@@ -32,7 +33,7 @@ export default (): void => {
 
       if (activeTextEditor) {
         const document = activeTextEditor.document;
-        const currentFileName = document.fileName.split('/').pop() ?? '';
+        const currentFileName = path.basename(document.fileName);
 
         // Get initial document content to verify outdated metadata
         const initialDocumentText = document.getText();

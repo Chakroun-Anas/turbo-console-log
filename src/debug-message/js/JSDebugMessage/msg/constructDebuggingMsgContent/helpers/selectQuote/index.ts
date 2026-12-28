@@ -1,1 +1,1 @@
-export { selectQuote } from './selectQuote';
+export { quotable, selectQuote } from './selectQuote';

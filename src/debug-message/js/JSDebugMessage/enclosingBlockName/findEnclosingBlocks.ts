@@ -1,129 +1,53 @@
 import { TextDocument } from 'vscode';
 import {
+  isTransparentWrapper,
+  walkChildren,
   type AcornNode,
-  isIdentifier,
-  isClassDeclaration,
-  isFunctionDeclaration,
-  isFunctionExpression,
-  isArrowFunctionExpression,
-  isMethodDefinition,
-  isVariableDeclarator,
 } from '../msg/acorn-utils';
+import { className, functionName } from './functionName';
 
 /**
- * Finds both the enclosing class and function names in a SINGLE AST traversal.
- * This is more efficient than calling enclosingBlockName twice.
+ * Finds the names of the innermost class and function around the selection.
  * @param ast The pre-parsed AST
  * @param document The text document
  * @param selectionLine The line number to find enclosing blocks for
+ * @param selectionOffset Where the selection starts, when it is known: a line
+ * may hold functions the selection is not in
  * @returns Object with className and functionName
  */
 export function findEnclosingBlocks(
   ast: AcornNode,
   document: TextDocument,
   selectionLine: number,
+  selectionOffset?: number,
 ): { className: string; functionName: string } {
-  if (!ast) {
-    return { className: '', functionName: '' };
-  }
+  const found = { className: '', functionName: '' };
+  if (!ast) return found;
+  const lineOf = (offset: number): number => document.positionAt(offset).line;
 
-  interface Match {
-    name: string;
-    depth: number;
-  }
+  const isAround = ({ start, end }: AcornNode): boolean =>
+    selectionOffset === undefined
+      ? lineOf(start) <= selectionLine && selectionLine <= lineOf(end)
+      : start <= selectionOffset && selectionOffset < end;
 
-  let bestClassMatch: Match | null = null;
-  let bestFunctionMatch: Match | null = null;
-
-  function visitWithDepth(
-    node: AcornNode,
-    depth: number = 0,
-    parent?: AcornNode,
-  ) {
-    const startLine = document.positionAt(node.start).line;
-    const endLine = document.positionAt(node.end).line;
-
-    const isInside = selectionLine >= startLine && selectionLine <= endLine;
-
-    if (!isInside) {
-      return; // Early exit - don't traverse children
+  let depthOfClass = -1;
+  let depthOfFunction = -1;
+  const visit = (node: AcornNode, depth: number, holder?: AcornNode): void => {
+    if (!isAround(node)) return;
+    const nameOfClass = className(node, holder);
+    if (nameOfClass && depth > depthOfClass) {
+      depthOfClass = depth;
+      found.className = nameOfClass;
     }
-
-    // Check for class declarations
-    if (isClassDeclaration(node)) {
-      const classNode = node as unknown as { id?: AcornNode };
-      if (classNode.id && isIdentifier(classNode.id)) {
-        const candidateName = (classNode.id as { name: string }).name;
-        if (!bestClassMatch || depth > bestClassMatch.depth) {
-          bestClassMatch = { name: candidateName, depth };
-        }
-      }
+    const nameOfFunction = functionName(node, holder);
+    if (nameOfFunction && depth > depthOfFunction) {
+      depthOfFunction = depth;
+      found.functionName = nameOfFunction;
     }
-
-    // Check for function-like nodes
-    let functionCandidateName: string | null = null;
-
-    if (
-      isFunctionDeclaration(node) ||
-      isFunctionExpression(node) ||
-      isArrowFunctionExpression(node)
-    ) {
-      const funcNode = node as unknown as { id?: AcornNode };
-      if (funcNode.id && isIdentifier(funcNode.id)) {
-        functionCandidateName = (funcNode.id as { name: string }).name;
-      } else if (parent && isVariableDeclarator(parent)) {
-        // Arrow function or function expression assigned to a variable
-        const varNode = parent as unknown as { id: AcornNode };
-        if (isIdentifier(varNode.id)) {
-          functionCandidateName = (varNode.id as { name: string }).name;
-        }
-      }
-    } else if (isMethodDefinition(node)) {
-      const methodNode = node as unknown as { key: AcornNode; kind: string };
-      if (methodNode.kind === 'constructor') {
-        functionCandidateName = 'constructor';
-      } else if (isIdentifier(methodNode.key)) {
-        functionCandidateName = (methodNode.key as { name: string }).name;
-      }
-    }
-
-    if (
-      functionCandidateName &&
-      (!bestFunctionMatch || depth > bestFunctionMatch.depth)
-    ) {
-      bestFunctionMatch = { name: functionCandidateName, depth };
-    }
-
-    // Manually walk children to avoid infinite recursion
-    for (const key in node) {
-      if (
-        key === 'type' ||
-        key === 'start' ||
-        key === 'end' ||
-        key === 'loc' ||
-        key === 'parent'
-      ) {
-        continue;
-      }
-
-      const value = (node as unknown as Record<string, unknown>)[key];
-
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item && typeof item === 'object' && 'type' in item) {
-            visitWithDepth(item as AcornNode, depth + 1, node);
-          }
-        }
-      } else if (value && typeof value === 'object' && 'type' in value) {
-        visitWithDepth(value as AcornNode, depth + 1, node);
-      }
-    }
-  }
-
-  visitWithDepth(ast);
-
-  return {
-    className: (bestClassMatch as Match | null)?.name ?? '',
-    functionName: (bestFunctionMatch as Match | null)?.name ?? '',
+    // `const Cart = (class { … } as Shape)`: the class is held by `Cart`
+    const held = isTransparentWrapper(node) ? holder : node;
+    walkChildren(node, (child) => visit(child, depth + 1, held));
   };
+  visit(ast, 0);
+  return found;
 }

@@ -17,6 +17,7 @@ export const STATEMENT_KINDS = new Set([
   'class',
   'trait',
   'interface',
+  'enum',
   'method',
   'propertystatement',
   'classconstant',

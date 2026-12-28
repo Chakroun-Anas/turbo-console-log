@@ -220,10 +220,16 @@ export function isLoop(node: PHPNode | null | undefined): boolean {
 }
 
 /**
- * Check if a node represents a class-like construct
+ * Check if a node represents a class-like construct: a class, a trait, an enum
+ * or an interface
  */
 export function isClassLike(node: PHPNode | null | undefined): boolean {
-  return isClass(node) || isTrait(node);
+  return (
+    isClass(node) ||
+    isTrait(node) ||
+    node?.kind === 'enum' ||
+    node?.kind === 'interface'
+  );
 }
 
 export function isEncapsed(

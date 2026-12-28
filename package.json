@@ -2,7 +2,7 @@
   "name": "turbo-console-log",
   "displayName": "Turbo Console Log",
   "description": "Insert debug logs in one keystroke — and with Pro, automatically remove them before every commit. AST-powered logging for JavaScript, TypeScript, Python, and PHP.",
-  "version": "3.32.0",
+  "version": "3.33.0",
   "publisher": "ChakrounAnas",
   "engines": {
     "vscode": "^1.94.0"
@@ -54,7 +54,6 @@
     "out/hooks/pre-commit-hook.js",
     "images/icon.png",
     "images/turbo-release-update.png",
-    "images/turbo-investigation.png",
     "README.md",
     "CHANGELOG.md",
     "LICENSE.txt",
@@ -243,11 +242,14 @@
       },
       {
         "command": "turboConsoleLogPro.searchLogs",
-        "title": "Turbo Console Log Pro: Search Logs"
+        "title": "Turbo Console Log Pro: Search Logs",
+        "shortTitle": "Search Logs"
       },
       {
         "command": "turboConsoleLog.showReleasePanel",
-        "title": "Turbo Console Log: What's New"
+        "title": "Turbo Console Log: What's New",
+        "shortTitle": "What's New",
+        "icon": "$(rocket)"
       }
     ],
     "keybindings": [
@@ -322,12 +324,6 @@
         "key": "alt+shift+x",
         "mac": "alt+shift+x",
         "when": "editorTextFocus && editorLangId not in turboConsoleLog:excludedLanguages && (turboConsoleLog:excludedLanguages || config.turboConsoleLog.excludedLanguages == '[]')"
-      },
-      {
-        "command": "turboConsoleLog.activateTurboProBundle",
-        "key": "alt+shift+p",
-        "mac": "alt+shift+p",
-        "when": "editorTextFocus && editorLangId not in turboConsoleLog:excludedLanguages && (turboConsoleLog:excludedLanguages || config.turboConsoleLog.excludedLanguages == '[]')"
       }
     ],
     "viewsContainers": {
@@ -341,11 +337,6 @@
           "id": "turboConsoleLogReleasePanelContainer",
           "title": "TCL",
           "icon": "images/turbo-release-update.png"
-        },
-        {
-          "id": "turboConsoleLogInvestigationContainer",
-          "title": "Turbo Investigation",
-          "icon": "images/turbo-investigation.png"
         }
       ]
     },
@@ -355,19 +346,19 @@
           "id": "turboConsoleLogProView",
           "name": "PRO Panel",
           "icon": "images/icon.png",
-          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro && !turboConsoleLog:isNewRelease"
+          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro"
         },
         {
           "id": "turboConsoleLogLogFiltersView",
           "name": "Log Filters",
           "icon": "images/icon.png",
-          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro && !turboConsoleLog:isNewRelease"
+          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro"
         },
         {
           "id": "turboConsoleLogLogCleanupConfigView",
           "name": "Log Cleanup Config",
           "icon": "images/icon.png",
-          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro && !turboConsoleLog:isNewRelease"
+          "when": "turboConsoleLog:isInitialized && turboConsoleLog:isPro"
         },
         {
           "id": "turboConsoleLogFreemiumLauncher",
@@ -404,30 +395,55 @@
           "type": "webview",
           "when": "turboConsoleLog:isInitialized && turboConsoleLog:isNewRelease && !turboConsoleLog:isReleaseLauncherMode"
         }
-      ],
-      "turboConsoleLogInvestigationContainer": [
-        {
-          "id": "turboConsoleLogInvestigationLauncher",
-          "name": "Turbo Investigation",
-          "icon": "images/turbo-investigation.png",
-          "when": "turboConsoleLog:isInvestigationShown && turboConsoleLog:isInvestigationLauncherMode"
-        },
-        {
-          "id": "turboConsoleLogInvestigationPanel",
-          "name": "Turbo Investigation",
-          "icon": "images/turbo-investigation.png",
-          "type": "webview",
-          "when": "turboConsoleLog:isInvestigationShown && !turboConsoleLog:isInvestigationLauncherMode"
-        }
       ]
     },
     "menus": {
+      "commandPalette": [
+        {
+          "command": "turboConsoleLogPro.hideLogs",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.showLogs",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.logCleanupFromConfig",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.commentLogsFromConfig",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.uncommentLogsFromConfig",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.toggleExpand",
+          "when": "turboConsoleLog:isPro"
+        },
+        {
+          "command": "turboConsoleLogPro.searchLogs",
+          "when": "turboConsoleLog:isPro"
+        }
+      ],
       "view/title": [
         {
           "command": "turboConsoleLogPro.searchLogs",
           "when": "view == turboConsoleLogProView",
           "group": "navigation",
           "icon": "$(search)"
+        },
+        {
+          "command": "turboConsoleLog.showReleasePanel",
+          "when": "view == turboConsoleLogProView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "turboConsoleLog.showReleasePanel",
+          "when": "view == turboConsoleLogFreemiumPanel",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -468,13 +484,16 @@
     "esbuild": "npm run esbuild-base -- --sourcemap && npm run copy-hooks",
     "esbuild-watch": "npm run esbuild-base -- --sourcemap --watch",
     "watch": "npm run esbuild --watch",
-    "lint": "tsc --noEmit && tsc --project src/jest-tests/tsconfig.json --noEmit && eslint src --ext ts",
+    "lint": "tsc --noEmit && tsc --project src/jest-tests/tsconfig.json --noEmit && tsc --project src/e2e-tests/tsconfig.json && eslint src --ext ts",
     "pretest": "yarn run esbuild-base",
-    "test:compile": "rm -rf out && tsc -p ./ && mkdir out/mocha-tests/files && cp -r src/mocha-tests/files/ out/mocha-tests/files/",
+    "test:compile": "rm -rf out && tsc -p ./ && cp -r src/mocha-tests/files out/mocha-tests/ && npm run esbuild-base",
     "test": "npm run test:compile && npm run test:jest && node ./out/mocha-tests/runTests.js",
     "test:jest": "jest --config jest.config.ts",
     "test:jest:coverage": "jest --config jest.config.ts --coverage",
-    "test:jest:coverage:report": "jest --config jest.config.ts --coverage && open ./coverage/lcov-report/index.html"
+    "test:jest:coverage:report": "jest --config jest.config.ts --coverage && open ./coverage/lcov-report/index.html",
+    "test:e2e:prepare": "tsx src/e2e-tests/prepareBuilds.ts",
+    "test:e2e": "wdio run src/e2e-tests/wdio.conf.ts",
+    "test:e2e:large-project": "wdio run src/e2e-tests/wdio.conf.ts --spec src/e2e-tests/specs/alone/largeProject.e2e.ts"
   },
   "devDependencies": {
     "@types/acorn": "^6.0.4",
@@ -487,6 +506,10 @@
     "@typescript-eslint/eslint-plugin": "^8.32.1",
     "@typescript-eslint/parser": "^8.32.1",
     "@vscode/test-electron": "^2.4.1",
+    "@wdio/cli": "^9.33.1",
+    "@wdio/local-runner": "^9.33.1",
+    "@wdio/mocha-framework": "^9.33.1",
+    "@wdio/spec-reporter": "^9.33.1",
     "chai": "^4.3.7",
     "chalk": "^4.1.0",
     "esbuild": "^0.25.4",
@@ -499,8 +522,10 @@
     "prettier": "^3.5.3",
     "ts-jest": "^29.4.0",
     "ts-node": "^10.9.1",
+    "tsx": "^4.23.16",
     "typescript-eslint": "^8.32.1",
-    "vscode-test": "^1.6.1"
+    "wdio-vscode-service": "^8.0.0",
+    "webdriverio": "^9.33.1"
   },
   "license": "SEE LICENSE IN LICENSE.txt",
   "bugs": {

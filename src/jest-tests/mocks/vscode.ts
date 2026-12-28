@@ -74,9 +74,6 @@ export const env = {
 export const Uri = {
   parse: jest.fn((uri: string) => uri),
   file: jest.fn((path: string) => ({ fsPath: path })),
-  joinPath: jest.fn((base: { fsPath: string }, ...parts: string[]) => ({
-    fsPath: [base.fsPath, ...parts].join('/'),
-  })),
 };
 
 export class Position {
@@ -143,7 +140,11 @@ export class Selection extends Range {
   active: Position;
 
   constructor(anchor: Position, active: Position) {
-    super(anchor, active);
+    // As VS Code does: `start` comes first, whatever the direction
+    const isReversed =
+      active.line < anchor.line ||
+      (active.line === anchor.line && active.character < anchor.character);
+    super(isReversed ? active : anchor, isReversed ? anchor : active);
     this.anchor = anchor;
     this.active = active;
   }

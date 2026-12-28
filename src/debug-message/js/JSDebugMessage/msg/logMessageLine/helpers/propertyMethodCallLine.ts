@@ -1,4 +1,4 @@
-import { Position, TextDocument } from 'vscode';
+import { TextDocument } from 'vscode';
 import {
   type AcornNode,
   type CallExpression,
@@ -13,6 +13,7 @@ import {
   isMemberExpression,
   isTransparentWrapper,
   isVariableDeclaration,
+  selectionStart,
   statementHeads,
   statementLines,
   walk,
@@ -23,8 +24,15 @@ export function propertyMethodCallLine(
   document: TextDocument,
   selectionLine: number,
   selectedText: string,
+  selectionColumn?: number,
 ): number {
-  const call = findMethodCall(ast, document, selectionLine, selectedText);
+  const call = findMethodCall(
+    ast,
+    document,
+    selectionLine,
+    selectedText,
+    selectionColumn,
+  );
   if (!call) return selectionLine + 1;
 
   const afterCall = document.positionAt(call.end).line + 1;
@@ -69,11 +77,16 @@ function findMethodCall(
   document: TextDocument,
   selectionLine: number,
   selectedText: string,
+  selectionColumn?: number,
 ): CallExpression | undefined {
-  const charIndex = document.lineAt(selectionLine).text.indexOf(selectedText);
-  if (charIndex === -1) return undefined;
+  const startOffset = selectionStart(
+    document,
+    selectionLine,
+    selectedText,
+    selectionColumn,
+  );
+  if (startOffset === undefined) return undefined;
 
-  const startOffset = document.offsetAt(new Position(selectionLine, charIndex));
   const endOffset = startOffset + selectedText.length;
   const code = document.getText();
   let found: CallExpression | undefined;

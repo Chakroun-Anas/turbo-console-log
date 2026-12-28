@@ -23,6 +23,7 @@ import type { AcornNode } from '../acorn-utils';
  * @param lineOfSelectedVar The line number of the selected variable
  * @param lineOfLogMsg The line number where the log message will be inserted
  * @param extensionProperties Configuration properties for the extension
+ * @param selectionOffset Where the selection starts, when it is known
  * @returns The constructed debugging message content
  */
 export function constructDebuggingMsgContent(
@@ -36,6 +37,7 @@ export function constructDebuggingMsgContent(
     'wrapLogMessage' | 'insertEmptyLineAfterLogMessage'
   >,
   logFunction: string,
+  selectionOffset?: number,
 ): string {
   const {
     includeFilename,
@@ -57,6 +59,7 @@ export function constructDebuggingMsgContent(
     lineOfSelectedVar,
     insertEnclosingClass,
     insertEnclosingFunction,
+    selectionOffset,
   );
 
   const actualLineNum =

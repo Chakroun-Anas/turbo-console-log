@@ -4,6 +4,7 @@ import { ExtensionNotificationResponse } from './ExtensionNotificationResponse';
 import { createTelemetryService } from '../telemetry/telemetryService';
 import { generateDeveloperId } from '../helpers/generateDeveloperId';
 import { writeToGlobalState } from '../helpers/writeToGlobalState';
+import { isProUser } from '../helpers/isProUser';
 import { GlobalStateKey } from '@/entities';
 import { TurboAnalyticsProvider } from '@/telemetry';
 import { isTestMode } from '@/runTime';
@@ -17,6 +18,10 @@ export async function showNotification(
   version: string,
   context: vscode.ExtensionContext,
 ): Promise<boolean> {
+  // The listeners of a free user stay registered when Pro is activated without
+  // a reload: from then on they have nothing to say.
+  if (isProUser(context)) return true;
+
   // Fetch notification
   let notificationData: ExtensionNotificationResponse | null = null;
   try {

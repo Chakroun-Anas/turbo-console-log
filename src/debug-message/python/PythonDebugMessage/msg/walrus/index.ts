@@ -1,0 +1,1 @@
+export { walrusPlace } from './walrusPlace';

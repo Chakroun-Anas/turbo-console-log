@@ -1,5 +1,6 @@
 /**
- * Walks the Lezer Python AST upward from the selection line to find the
+ * Walks the Lezer Python AST upward from the selection, or from its line when
+ * its place on it is not known, to find the
  * nearest enclosing function and/or class, returning their names.
  *
  * Mirrors getEnclosingContext from the JS implementation but uses the
@@ -23,9 +24,13 @@ export function getEnclosingContext(
   lineOfSelectedVar: number,
   insertEnclosingClass: boolean,
   insertEnclosingFunction: boolean,
+  selectionOffset?: number,
 ): { className: string; functionName: string } {
   const text = document.getText();
-  const node = resolveNodeAtLine(program, lineOfSelectedVar);
+  const node =
+    selectionOffset === undefined
+      ? resolveNodeAtLine(program, lineOfSelectedVar)
+      : program.tree.resolve(selectionOffset, 1);
 
   let functionName = '';
   let className = '';

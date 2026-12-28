@@ -3,6 +3,8 @@
  * Parses PHP source code into an AST that can be traversed and analyzed.
  */
 
+import { readableCode, readModernPhp } from './modernPhp';
+import { mendPlaces } from './mendPlaces';
 import type { Program } from './types';
 
 /**
@@ -33,30 +35,52 @@ export function parseCode(sourceCode: string, phpParser: unknown): Program {
     );
   }
 
-  const parser = new Engine({
-    parser: {
-      extractDoc: true,
-      php7: true,
-    },
-    ast: {
-      withPositions: true,
-    },
-    lexer: {
-      all_tokens: false,
-      comment_tokens: false,
-      mode_eval: false,
-      asp_tags: false,
-      short_tags: false,
-    },
-  });
+  const createParser = () =>
+    new Engine({
+      parser: {
+        extractDoc: true,
+        php7: true,
+      },
+      ast: {
+        withPositions: true,
+      },
+      lexer: {
+        all_tokens: false,
+        comment_tokens: false,
+        mode_eval: false,
+        asp_tags: false,
+        short_tags: false,
+      },
+    });
 
   try {
-    const ast = parser.parseCode(sourceCode);
-    return ast as Program;
+    const ast = createParser().parseCode(sourceCode) as Program;
+    mendPlaces(ast, sourceCode);
+    return ast;
   } catch (error) {
+    const modern = tryModernPhp(createParser(), sourceCode);
+    if (modern) {
+      mendPlaces(modern, sourceCode);
+      return modern;
+    }
+    // The first error is the one to show
     throw new Error(
       `PHP parsing failed: ${error instanceof Error ? error.message : String(error)}`,
     );
+  }
+}
+
+/** The code read as PHP 8.4 or later, null when it is not valid either. */
+function tryModernPhp(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  parser: any,
+  sourceCode: string,
+): Program | null {
+  try {
+    readModernPhp(parser);
+    return parser.parseCode(readableCode(sourceCode)) as Program;
+  } catch {
+    return null;
   }
 }
 

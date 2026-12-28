@@ -5,6 +5,8 @@
 /**
  * Selects the appropriate quote character based on the content.
  * For PHP, we need to consider single vs double quotes and escaping.
+ * A backtick is never used: PHP runs what is between two backticks as a shell
+ * command.
  * @param defaultQuote The default quote character from settings
  * @param content The content to be quoted
  * @returns The appropriate quote character
@@ -20,5 +22,5 @@ export function selectQuote(defaultQuote: string, content: string): string {
     return '"';
   }
 
-  return defaultQuote;
+  return defaultQuote === '`' ? '"' : defaultQuote;
 }
