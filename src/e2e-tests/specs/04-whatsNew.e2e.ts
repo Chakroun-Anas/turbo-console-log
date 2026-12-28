@@ -7,8 +7,12 @@ describe('"What\'s New", at the top of the free panel', () => {
     await vscode.startFresh();
     await turbo.open(TURBO);
     await turbo.waitForPanel(TURBO, isFreePanel);
-    for (let time = 1; time <= 2; time++) {
-      await turbo.clickWhatsNew();
+    for (const click of [
+      turbo.clickWhatsNew,
+      turbo.clickWhatsNewLine,
+      turbo.clickWhatsNew,
+    ]) {
+      await click();
       await turbo.waitForPanel(
         RELEASE,
         ({ text, hasGotIt }) => hasGotIt && text.includes(WEBSITE_NOTES_TITLE),

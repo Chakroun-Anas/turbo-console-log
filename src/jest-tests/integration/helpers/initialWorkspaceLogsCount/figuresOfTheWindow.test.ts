@@ -83,7 +83,11 @@ describe('the figures of the free panel', () => {
       webview: { options: {}, html: '', onDidReceiveMessage: jest.fn() },
       onDidChangeVisibility: jest.fn(),
     } as unknown as vscode.WebviewView;
-    new TurboProShowcasePanel(context, launcherView).resolveWebviewView(view);
+    new TurboProShowcasePanel(
+      context,
+      launcherView,
+      '3.33.0',
+    ).resolveWebviewView(view);
 
     expect(launcherView.badge?.value).toBe(1);
     expect(view.webview.html).toContain('this-project');

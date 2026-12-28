@@ -42,22 +42,23 @@ All notable changes to the "turbo-console-log" extension will be documented in t
 
 #### 🌲 Logs Tree
 
-- Shows your logs on Windows, and follows your `.gitignore` files there too.
-- Follows the `.gitignore` files of every folder of the workspace.
-- Opens at once in projects with many changed files, and always keeps the latest reading of your Git changes.
-- Updates when you switch between two branches.
-- Expand All opens every folder, down to the last level.
-- Opens folders that hold a broken symlink, and keeps folders with similar names apart.
-- Shows the content of Python logs, like the logs of the other languages.
-- Search covers the whole content of your logs.
+- Windows: the tree lists the logs of a file as soon as you open the project, without waiting for you to save the file, and your `.gitignore` files apply.
+- Several folders in one workspace: the `.gitignore` files of every folder apply, and not only those of the first one.
+- Many uncommitted files: when VS Code starts, your Pro panels show right away, without waiting for Git to compare the changed files one by one. An older reading of your Git changes no longer replaces a newer one.
+- Switching branches with nothing to commit: the tree shows the logs of the new branch, and no longer keeps those of the previous one.
+- Expand All: it opens the folders inside your folders too, and no longer stops at the first level.
+- A broken symlink in a folder no longer keeps the folder closed.
+- Workspace folders whose names start the same way, such as `shop` and `shop-admin`: each is listed only when it has logs of its own.
+- Python logs show their content in the search results.
+- Search reads a log to its end, and not only its first 60 characters.
 - A custom log function is listed once in the filters and in the cleanup settings.
 
 #### 🧹 Cleanup and Commands
 
-- Commit cleanup works with `git add && git commit`, `git commit -a` and `git commit <file>`.
-- Commit cleanup runs first in the pre-commit hook you already have, and the checks of your team can still refuse the commit. A hook that is not a shell script is left as it is, and Turbo tells you so.
-- Commenting then uncommenting logs gives your original lines back.
-- Commands on a folder leave alone the files hidden from the logs tree.
+- Commits from a terminal: commit cleanup also removes your logs with `git add && git commit`, `git commit -a` and `git commit <file>`.
+- A project with its own pre-commit hook: commit cleanup runs before your team's checks, so a hook that ends early no longer skips it, and a check that fails still refuses the commit. A hook that is not a shell script is left as it is, and Turbo tells you so.
+- Logs written on several lines: when you comment them and then uncomment them, each line keeps its indentation.
+- Files you hid from the tree: a command that you run on their folder leaves their logs alone.
 
 #### 👑 Activation
 

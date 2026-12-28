@@ -122,6 +122,7 @@ export async function activate(
   const turboProShowCasePanel = new TurboProShowcasePanel(
     context,
     launcherView,
+    releaseVersion ?? version,
   );
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(

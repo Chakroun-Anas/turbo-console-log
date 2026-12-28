@@ -126,6 +126,15 @@ export const turbo = {
     );
   },
 
+  /** Clicks the line "What's New in v...", inside the free panel. */
+  async clickWhatsNewLine(): Promise<void> {
+    await clickWhenReady(
+      () =>
+        insidePanel(() => browser.$('[onclick="showReleasePanel()"]').click()),
+      'The panel has no "What\'s New" line',
+    );
+  },
+
   async clickGotIt(): Promise<void> {
     await clickWhenReady(
       () => insidePanel(() => browser.$('[onclick="dismiss()"]').click()),

@@ -19,6 +19,12 @@ export function getJavaScript(): string {
           });
         }
 
+        function showReleasePanel() {
+          vscode.postMessage({
+            command: 'showReleasePanel'
+          });
+        }
+
         function activatePro() {
           vscode.postMessage({
             command: 'activatePro'

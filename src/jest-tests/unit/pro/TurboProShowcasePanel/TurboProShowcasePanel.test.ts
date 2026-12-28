@@ -58,7 +58,7 @@ describe('TurboProShowcasePanel', () => {
       badge: undefined,
     } as unknown as vscode.TreeView<string>;
 
-    panel = new TurboProShowcasePanel(context, mockLauncherView);
+    panel = new TurboProShowcasePanel(context, mockLauncherView, '3.33.0');
 
     // Mock webview view
     mockWebviewView = {
@@ -177,6 +177,7 @@ describe('TurboProShowcasePanel', () => {
       expect(mockGetStaticHtml).toHaveBeenCalledWith(
         expect.any(Number),
         workspaceMetadata,
+        '3.33.0',
       );
     });
   });
@@ -377,6 +378,25 @@ describe('TurboProShowcasePanel', () => {
 
       openExternalSpy.mockRestore();
       uriParseSpy.mockRestore();
+    });
+
+    it('opens the release panel from the "What\'s New" line', () => {
+      const executeCommandSpy = jest
+        .spyOn(vscode.commands, 'executeCommand')
+        .mockResolvedValue(undefined);
+
+      panel.resolveWebviewView(mockWebviewView);
+      const messageHandler = (
+        mockWebviewView.webview.onDidReceiveMessage as jest.Mock
+      ).mock.calls[0][0];
+      messageHandler({ command: 'showReleasePanel' });
+
+      expect(executeCommandSpy).toHaveBeenCalledTimes(1);
+      expect(executeCommandSpy).toHaveBeenCalledWith(
+        'turboConsoleLog.showReleasePanel',
+      );
+
+      executeCommandSpy.mockRestore();
     });
 
     it('should ignore unknown message commands', () => {

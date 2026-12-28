@@ -13,7 +13,7 @@ They run before every release.
 | `01-freshInstall.e2e.ts`    | After a first install, the free panel opens with its content, and there is no release icon                                                                                      |
 | `02-websiteDown.e2e.ts`     | Both panels show their content when the website is down, fails or never answers                                                                                                 |
 | `03-update.e2e.ts`          | After an update with new release notes, the release icon and its badge show until "Got it", which opens nothing and is final. An update without new release notes shows no icon |
-| `04-whatsNew.e2e.ts`        | "What's New", at the top of the free panel, opens the release notes, and "Got it" goes back to the free panel                                                                   |
+| `04-whatsNew.e2e.ts`        | "What's New", the button at the top of the free panel or the line inside it, opens the release notes, and "Got it" goes back to the free panel                                  |
 | `05-figures.e2e.ts`         | The badge and the figures of the free panel match the logs of the project, in each language and each folder, without what Git ignores or what only looks like a log             |
 | `06-noLogs.e2e.ts`          | Without any log, the free panel has its content, no badge and no figure                                                                                                         |
 | `07-links.e2e.ts`           | Each button and article of the free panel opens the right page, which the tests record instead of opening it                                                                    |

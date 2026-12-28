@@ -425,4 +425,26 @@ describe('getStaticHtml', () => {
       expect(result).toContain('variant=panel-pro-unlock');
     });
   });
+
+  describe('the "What\'s New" line', () => {
+    it('names the release and comes before the analytics', () => {
+      const result = getStaticHtml(3, null, '3.33.0');
+
+      expect(result).toContain('onclick="showReleasePanel()"');
+      expect(result).toContain("What's New in v3.33.0");
+      expect(result.indexOf("What's New in v3.33.0")).toBeLessThan(
+        result.indexOf('class="workspace-analytics-card'),
+      );
+    });
+
+    it('also shows in a workspace with no logs', () => {
+      expect(getStaticHtml(0, null, '3.33.0')).toContain(
+        "What's New in v3.33.0",
+      );
+    });
+
+    it('does not show without a release to open', () => {
+      expect(getStaticHtml(3, null)).not.toContain('showReleasePanel()');
+    });
+  });
 });

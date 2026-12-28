@@ -42,7 +42,7 @@ const RELEASE_3330_NOTES: Array<DynamicFreemiumPanelContent> = [
     component: {
       title: '🚀 20 Fixes in Turbo Pro',
       content:
-        "The logs tree works on Windows and opens at once in projects with many changed files. Expand All opens every folder. Commit cleanup works however you commit, alongside your team's own hooks. Search covers the full content of your logs.",
+        "On Windows, the tree lists the logs of a file before you save it. When VS Code starts with many uncommitted files, your Pro panels no longer wait for Git to compare them one by one. Expand All goes down to the last folder. Commit cleanup covers git commit -a, and runs before your team's own hook. Search reads long logs to the end.",
     },
     order: 2,
     audience: 'everyone',
