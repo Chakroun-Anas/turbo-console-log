@@ -30,10 +30,13 @@ All notable changes to the "turbo-console-log" extension will be documented in t
 - **The log goes in the right block**: after a header that ends with a comment or covers several lines, under the docstring of a function, before a `raise`, and out of the signature of a decorated function.
 - **The log runs at the right moment**: after the assignment of a variable with a type, and after a block written on one line.
 - **The log prints what you selected**: the whole path of a property, such as `user.profile`.
+- **Only logs are logs**: a variable named like your log function, as in `log = logging.getLogger(__name__)`, is no longer counted, commented, deleted or corrected as a log.
 
 #### 🐛 Turbo Core: Every Language
 
 - **No place for a log? Turbo tells you why** and leaves your code as it is, for example with a type, or a variable that only exists in a comprehension.
+- **The log count follows your `.gitignore` files**: those of every folder of the workspace, and on Windows too.
+- **Turbo's panel keeps its figures**: they no longer go missing, and they are always those of the project open in the window.
 
 ### 🚀 20 Fixes in Turbo Pro
 
@@ -64,6 +67,7 @@ All notable changes to the "turbo-console-log" extension will be documented in t
 ### ✨ Release Notes First
 
 - The release panel starts with what's new in Turbo. Open it whenever you like, from the **What's New** button at the top of Turbo's panel.
+- The badge of the release icon no longer comes back after **Got it**.
 - When you activate Turbo Pro, your Pro panel opens by itself.
 - To activate Turbo Pro, run **Activate Turbo Pro Bundle** from the Command Palette.
 
