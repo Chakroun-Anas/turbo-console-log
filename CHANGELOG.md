@@ -2,7 +2,7 @@
 
 All notable changes to the "turbo-console-log" extension will be documented in this file.
 
-## [3.33.0] - RELEASE-DATE-3330
+## [3.33.0] - 2026-12-28
 
 ### 🎯 86 Fixes in Turbo Core, 20 in Turbo Pro
 
