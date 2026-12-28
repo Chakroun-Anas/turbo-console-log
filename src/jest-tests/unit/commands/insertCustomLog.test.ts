@@ -5,6 +5,7 @@ import { makeTextDocument } from '@/jest-tests/mocks/helpers/makeTextDocument';
 import { makeTextEditor } from '@/jest-tests/mocks/helpers/makeTextEditor';
 import { makeExtensionContext } from '@/jest-tests/mocks/helpers';
 import { ExtensionProperties } from '@/entities';
+import { extensionPropertiesMock } from '@/jest-tests/mocks';
 import { trackLogInsertions } from '@/helpers/trackLogInsertions';
 
 jest.mock('@/commands/commandRuntime', () => ({
@@ -49,6 +50,29 @@ describe('insertCustomLogCommand', () => {
     const extensionProperties = {} as ExtensionProperties;
     const editor = makeTextEditor({
       document: makeTextDocument(['const myVar = 1;']),
+    });
+    vscode.window.activeTextEditor = editor;
+
+    await insertCustomLogCommand().handler({
+      context: makeExtensionContext(),
+      extensionProperties,
+    });
+
+    expect(mockInsertForSelections).toHaveBeenCalledWith(
+      editor,
+      extensionProperties,
+      'custom',
+      2,
+    );
+  });
+
+  it('passes PHP mappings to the custom insertion runtime', async () => {
+    const extensionProperties = {
+      ...extensionPropertiesMock,
+      logFunction: { php: 'myLogger' },
+    };
+    const editor = makeTextEditor({
+      document: makeTextDocument(['<?php $x = 1;'], 'example.php', 'php'),
     });
     vscode.window.activeTextEditor = editor;
 

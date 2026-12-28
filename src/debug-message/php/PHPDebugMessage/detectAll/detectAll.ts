@@ -1,6 +1,8 @@
+import { resolveLogFunctionForFile } from '@/helpers/resolveLogFunctionForFile';
 import { Message, ExtensionProperties, BracketType } from '@/entities';
 import { logMsgIndent } from '../msg/logMsgIndent';
 import { closingContextLine } from '@/utilities';
+import { createLogMarkerMatcher } from '../../logMarkers';
 import {
   openTurboTextDocument,
   type TurboTextDocument,
@@ -20,10 +22,7 @@ function escapeRegex(str: string): string {
  * This is Stage 1 - used internally for quick filtering before expensive operations.
  * @internal
  */
-function hasLogs(
-  sourceCode: string,
-  customLogFunction: ExtensionProperties['logFunction'],
-): boolean {
+function hasLogs(sourceCode: string, customLogFunction: string): boolean {
   const knownLogFunctions = [
     'error_log',
     'var_dump',
@@ -56,11 +55,12 @@ export async function detectAll(
   fs: typeof import('fs'),
   vscode: typeof import('vscode'),
   filePath: string,
-  customLogFunction: ExtensionProperties['logFunction'],
+  logFunction: ExtensionProperties['logFunction'],
   logMessagePrefix: ExtensionProperties['logMessagePrefix'],
   delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
 ): Promise<Message[]> {
   try {
+    const customLogFunction = resolveLogFunctionForFile(logFunction, filePath);
     // Stage 1: Fast prefilter - synchronous file read (eliminates async overhead)
     const sourceCode = fs.readFileSync(filePath, 'utf8');
 
@@ -117,8 +117,10 @@ function detectLogMessages(
 
   const { active, commented } = logPatterns(knownLogFunctions);
 
-  const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));
-  const delimiterRegex = new RegExp(escapeRegex(delimiterInsideMessage));
+  const hasTurboMarkers = createLogMarkerMatcher(
+    logMessagePrefix,
+    delimiterInsideMessage,
+  );
 
   for (let i = 0; i < documentNbrOfLines; i++) {
     const line = document.lineAt(i);
@@ -149,8 +151,6 @@ function detectLogMessages(
 
     // Single-line log statement
     if (closedParenthesisLine === i) {
-      const hasTurboMarkers =
-        prefixRegex.test(lineText) && delimiterRegex.test(lineText);
       const spaces = logMsgIndent(document, i, closedParenthesisLine);
       const content = line.text.trim(); // Capture single-line content
       const range = line.rangeIncludingLineBreak;
@@ -167,7 +167,7 @@ function detectLogMessages(
         content,
         ...(isCommented && { isCommented: true }),
         ...(logFunction && { logFunction }),
-        isTurboConsoleLog: hasTurboMarkers,
+        isTurboConsoleLog: hasTurboMarkers(lineText),
       });
       continue;
     }
@@ -194,8 +194,7 @@ function detectLogMessages(
       );
     }
 
-    const hasTurboMarkers = prefixRegex.test(msg) && delimiterRegex.test(msg);
-    logMessage.isTurboConsoleLog = hasTurboMarkers;
+    logMessage.isTurboConsoleLog = hasTurboMarkers(msg);
     logMessage.content = msg.trim(); // Capture multi-line content (normalized)
 
     messages.push(logMessage);

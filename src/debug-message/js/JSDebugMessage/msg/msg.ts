@@ -246,7 +246,11 @@ export function msg(
   const place = otherPlace ?? usualPlace;
   if (place.kind === 'line') {
     place.line = lineAboveToolComment(code, place.line);
-    if (selection && fileExtension === '.svelte') {
+    if (
+      selection &&
+      fileExtension === '.svelte' &&
+      !logFunction.trimStart().startsWith('$:')
+    ) {
       place.indent += reactivePrefix(selection, rangeOf(place, code));
     }
   }

@@ -12,8 +12,8 @@ export function logPatterns(logFunctions: string[]): LogPatterns {
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|');
   return {
-    active: new RegExp(`^\\s*${OWN_TAG}(${names})\\b`),
-    commented: new RegExp(`^\\s*${OWN_TAG}(?://|#)\\s*(${names})\\b`),
+    active: new RegExp(`^\\s*${OWN_TAG}(${names})(?=\\s*\\()`),
+    commented: new RegExp(`^\\s*${OWN_TAG}(?://|#)\\s*(${names})(?=\\s*\\()`),
   };
 }
 

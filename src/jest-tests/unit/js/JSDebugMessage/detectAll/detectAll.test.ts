@@ -49,6 +49,75 @@ describe('detectAll', () => {
   });
 
   describe('Basic functionality', () => {
+    it('detects active and commented custom logs only for matching extensions', async () => {
+      const setting = { svelte: '$: console.log' };
+      mockFsReadFileSync.mockReturnValue(
+        '$: console.log("🚀 ~ count:", count);\n// $: console.log("🚀 ~ old:", old);',
+      );
+
+      const logs = await detectAll(
+        fs,
+        vscode,
+        'Counter.svelte',
+        setting,
+        '🚀',
+        '~',
+      );
+      expect(logs).toMatchObject([
+        { logFunction: '$: console.log', isTurboConsoleLog: true },
+        { logFunction: '$: console.log', isCommented: true },
+      ]);
+      expect(
+        await detectAll(fs, vscode, 'counter.js', setting, '🚀', '~'),
+      ).toEqual([]);
+    });
+
+    it('recognizes automatic reactive labels with no Svelte mapping', async () => {
+      mockFsReadFileSync.mockReturnValue(
+        '$: console.log("🚀 ~ total:", total);',
+      );
+      const logs = await detectAll(
+        fs,
+        vscode,
+        'Counter.svelte',
+        { js: 'logger' },
+        '🚀',
+        '~',
+      );
+      expect(logs).toMatchObject([
+        { logFunction: 'console.log', isTurboConsoleLog: true },
+      ]);
+    });
+
+    it('matches only complete logger calls when function names overlap', async () => {
+      const setting = { js: 'logger', ts: 'logger.info' };
+      mockFsReadFileSync.mockReturnValue(
+        [
+          'logger ("🚀 ~ js:", js);',
+          'logger.info("🚀 ~ ts:", ts);',
+          '// logger("🚀 ~ js:", js);',
+          '// logger.info ("🚀 ~ ts:", ts);',
+        ].join('\n'),
+      );
+
+      const logs = await detectAll(fs, vscode, 'example.js', setting, '🚀', '~');
+      expect(logs.map((log) => log.lines[0].start.line)).toEqual([0, 2]);
+    });
+
+    it('trims mapped function names before detection', async () => {
+      mockFsReadFileSync.mockReturnValue('  logger.info("🚀 ~ x:", x);');
+      const logs = await detectAll(
+        fs,
+        vscode,
+        'example.ts',
+        { ts: ' logger.info ' },
+        '🚀',
+        '~',
+      );
+
+      expect(logs).toMatchObject([{ logFunction: 'logger.info' }]);
+    });
+
     it('should return empty array when no log messages are found', async () => {
       const document = makeTextDocument([
         'const x = 5;',

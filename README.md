@@ -113,7 +113,7 @@ Both editions are fully customizable through VS Code settings. Access via `Prefe
 - **`logMessagePrefix`** – Customize the prefix (default: `🚀`)
 - **`logMessageSuffix`** – Customize the suffix (default: `:`)
 - **`delimiterInsideMessage`** – Separator between log elements (default: `~`)
-- **`quote`** – Quote style: `"` (double), `'` (single), or `` ` `` (backticks)
+- **`quote`** – Quote style: `"` (double), `'` (single), or `` ` `` (backticks). In PHP, the backtick setting uses a regular string literal.
 - **`wrapLogMessage`** – Wrap log messages in curly braces
 
 ### Context Information
@@ -131,7 +131,19 @@ Both editions are fully customizable through VS Code settings. Access via `Prefe
 
 ### Custom Logging
 
-- **`logFunction`** – Custom log function name for the "Insert Custom Log" command (default: `log`)
+Set `turboConsoleLog.logFunction` to a single function name such as `"logger.info"` or map file extensions to functions in `settings.json`.
+
+```json
+{
+  "turboConsoleLog.logFunction": {
+    "svelte": "$: console.log",
+    "ts": "logger.info",
+    "php": "myLogger"
+  }
+}
+```
+
+**Insert Custom Log** uses `$: console.log(...)` in Svelte components, `logger.info(...)` in TypeScript files, and `myLogger(...)` in PHP files. Unmapped files use the language default, such as `console.log(...)` in JavaScript. Use lowercase extensions with or without a leading dot. The standard log commands keep their usual behavior.
 
 ### Notifications & Telemetry
 

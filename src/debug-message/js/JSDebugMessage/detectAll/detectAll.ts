@@ -1,3 +1,4 @@
+import { resolveLogFunctionForFile } from '@/helpers/resolveLogFunctionForFile';
 import { Message, ExtensionProperties, BracketType } from '@/entities';
 import { logMsgIndent } from '../msg/logMsgIndent';
 import { closingContextLine } from '@/utilities';
@@ -19,10 +20,7 @@ function escapeRegex(str: string): string {
  * This is Stage 1 - used internally for quick filtering before expensive operations.
  * @internal
  */
-function hasLogs(
-  sourceCode: string,
-  customLogFunction: ExtensionProperties['logFunction'],
-): boolean {
+function hasLogs(sourceCode: string, customLogFunction: string): boolean {
   const knownLogFunctions = [
     'console.log',
     'console.info',
@@ -58,11 +56,12 @@ export async function detectAll(
   fs: typeof import('fs'),
   vscode: typeof import('vscode'),
   filePath: string,
-  customLogFunction: ExtensionProperties['logFunction'],
+  logFunction: ExtensionProperties['logFunction'],
   logMessagePrefix: ExtensionProperties['logMessagePrefix'],
   delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
 ): Promise<Message[]> {
   try {
+    const customLogFunction = resolveLogFunctionForFile(logFunction, filePath);
     // Stage 1: Fast prefilter - synchronous file read (eliminates async overhead)
     const sourceCode = fs.readFileSync(filePath, 'utf8');
 
@@ -88,6 +87,7 @@ export async function detectAll(
       vscode,
       turboDocument,
       knownLogFunctions,
+      filePath.toLowerCase().endsWith('.svelte'),
       logMessagePrefix,
       delimiterInsideMessage,
     );
@@ -114,21 +114,20 @@ function detectLogMessages(
   vscode: typeof import('vscode'),
   document: TurboTextDocument,
   knownLogFunctions: string[],
+  isSvelte: boolean,
   logMessagePrefix: string,
   delimiterInsideMessage: string,
 ): Message[] {
   const messages: Message[] = [];
   const documentNbrOfLines: number = document.lineCount;
 
-  // Pattern for active logs: console.log(...), or $: console.log(...) in Svelte
-  const activeLogPattern = new RegExp(
-    `^\\s*(?:\\$:\\s*)?(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
-  );
-
-  // Pattern for commented logs: // console.log(...)
-  const commentedLogPattern = new RegExp(
-    `^\\s*//\\s*(?:\\$:\\s*)?(${knownLogFunctions.map(escapeRegex).join('|')})\\b`,
-  );
+  // Prefer a configured name such as "$: console.log" before trying the
+  // automatic reactive prefix added to ordinary calls in Svelte files.
+  const reactivePrefix = isSvelte ? '(?:\\$:\\s*)??' : '';
+  const names = knownLogFunctions.map(escapeRegex).join('|');
+  const call = `${reactivePrefix}(${names})(?=\\s*\\()`;
+  const activeLogPattern = new RegExp(`^\\s*${call}`);
+  const commentedLogPattern = new RegExp(`^\\s*//\\s*${call}`);
 
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));
   const delimiterRegex = new RegExp(escapeRegex(delimiterInsideMessage));

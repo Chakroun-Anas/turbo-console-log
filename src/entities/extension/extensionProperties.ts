@@ -12,5 +12,5 @@ export type ExtensionProperties = {
   includeFilename: boolean;
   includeLineNum: boolean;
   quote: string;
-  logFunction: string;
+  logFunction: string | Record<string, string>;
 };

@@ -37,6 +37,18 @@ describe('runProBundle', () => {
     expect(mockFn).toHaveBeenCalledWith(extensionPropertiesMock, mockContext);
     expect(activateProModeMock).toHaveBeenCalled();
     expect(deactivateRepairModeMock).toHaveBeenCalled();
+
+    // A file-specific setting must not change the workspace bundle's string API.
+    const props = {
+      ...extensionPropertiesMock,
+      logFunction: { svelte: '$: console.log' },
+    };
+    await runProBundle(props, fakeBundle, mockContext);
+    expect(mockFn).toHaveBeenLastCalledWith(
+      extensionPropertiesMock,
+      mockContext,
+    );
+    expect(props.logFunction).toEqual({ svelte: '$: console.log' });
   });
 
   it('should throw an error if the bundle throws internally', async () => {

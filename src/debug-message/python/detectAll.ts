@@ -1,3 +1,4 @@
+import { resolveLogFunctionForFile } from '@/helpers/resolveLogFunctionForFile';
 import { Message, ExtensionProperties, BracketType } from '@/entities';
 import { logMsgIndent } from '@/debug-message/js/JSDebugMessage/msg/logMsgIndent/logMsgIndent';
 import { closingContextLine } from '@/utilities';
@@ -21,10 +22,7 @@ function getKnownLogFunctions(customLogFunction: string): string[] {
   ].filter(Boolean);
 }
 
-function hasLogs(
-  sourceCode: string,
-  customLogFunction: ExtensionProperties['logFunction'],
-): boolean {
+function hasLogs(sourceCode: string, customLogFunction: string): boolean {
   const logFunctionPattern = getKnownLogFunctions(customLogFunction)
     .map((fn) => escapeRegex(fn))
     .join('|');
@@ -40,11 +38,12 @@ export async function detectAll(
   fs: typeof import('fs'),
   vscode: typeof import('vscode'),
   filePath: string,
-  customLogFunction: ExtensionProperties['logFunction'],
+  logFunction: ExtensionProperties['logFunction'],
   logMessagePrefix: ExtensionProperties['logMessagePrefix'],
   delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
 ): Promise<Message[]> {
   try {
+    const customLogFunction = resolveLogFunctionForFile(logFunction, filePath);
     const sourceCode = fs.readFileSync(filePath, 'utf8');
 
     if (!hasLogs(sourceCode, customLogFunction)) {
@@ -82,7 +81,7 @@ function detectLogMessages(
   const messages: Message[] = [];
   const documentNbrOfLines = document.lineCount;
   // Not a variable of that name, such as `log = logging.getLogger(__name__)`.
-  const logFunctionPattern = `(${knownLogFunctions.map(escapeRegex).join('|')})\\b(?!\\s*[:=])`;
+  const logFunctionPattern = `(${knownLogFunctions.map(escapeRegex).join('|')})(?=\\s*\\()`;
   const activeLogPattern = new RegExp(`^\\s*${logFunctionPattern}`);
   const commentedLogPattern = new RegExp(`^\\s*#\\s*${logFunctionPattern}`);
   const prefixRegex = new RegExp(escapeRegex(logMessagePrefix));

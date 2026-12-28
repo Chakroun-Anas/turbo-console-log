@@ -61,7 +61,9 @@ export async function activate(
   for (const { name, handler } of commands) {
     vscode.commands.registerCommand(name, (args: unknown[]) => {
       handler({
-        extensionProperties,
+        extensionProperties: getExtensionProperties(
+          vscode.workspace.getConfiguration('turboConsoleLog'),
+        ),
         args,
         context,
         launcherView,
