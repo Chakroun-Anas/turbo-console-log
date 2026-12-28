@@ -3,7 +3,6 @@ import { Command, ExtensionProperties, GlobalStateKey } from './entities';
 import { getAllCommands } from './commands/';
 import {
   readFromGlobalState,
-  writeToGlobalState,
   getExtensionProperties,
   activateRepairMode,
   activateFreemiumLauncherMode,
@@ -291,7 +290,7 @@ export async function activate(
       error,
     );
     // On error, set metadata to null to skip analytics section in panel
-    writeToGlobalState(context, 'WORKSPACE_LOG_METADATA', null);
+    void context.workspaceState.update('WORKSPACE_LOG_METADATA', null);
     // Make panel accessible (will show Pro features only, no analytics)
   } finally {
     // Activate freemium launcher for non-Pro users. Pro may have been activated

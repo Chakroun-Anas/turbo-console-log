@@ -112,22 +112,22 @@ describe('TurboProShowcasePanel', () => {
   describe('getHtml method', () => {
     it('should return static HTML when no workspace metadata exists', () => {
       mockGetStaticHtml.mockReturnValue('<div>Static content</div>');
-      jest.spyOn(context.globalState, 'get').mockReturnValue(undefined);
+      jest.spyOn(context.workspaceState, 'get').mockReturnValue(undefined);
 
       panel.resolveWebviewView(mockWebviewView);
 
       // Panel now loads WORKSPACE_LOG_METADATA instead of dynamic content
-      expect(context.globalState.get).toHaveBeenCalledWith(
+      expect(context.workspaceState.get).toHaveBeenCalledWith(
         'WORKSPACE_LOG_METADATA',
       );
       expect(mockGetStaticHtml).toHaveBeenCalled();
     });
 
-    it('should return static HTML regardless of global state content (dynamic panel removed)', () => {
+    it('should return static HTML regardless of the stored content (dynamic panel removed)', () => {
       // These tests are now irrelevant since panel is static-only
       // Just verify static HTML is always returned
       mockGetStaticHtml.mockReturnValue('<div>Static content</div>');
-      jest.spyOn(context.globalState, 'get').mockReturnValue(null);
+      jest.spyOn(context.workspaceState, 'get').mockReturnValue(null);
 
       panel.resolveWebviewView(mockWebviewView);
 
@@ -161,7 +161,7 @@ describe('TurboProShowcasePanel', () => {
         '<div>Static content with analytics</div>',
       );
       jest
-        .spyOn(context.globalState, 'get')
+        .spyOn(context.workspaceState, 'get')
         .mockImplementation((key: string) => {
           if (key === 'WORKSPACE_LOG_METADATA') return workspaceMetadata;
           if (key === 'trial-status') return undefined;
@@ -171,7 +171,7 @@ describe('TurboProShowcasePanel', () => {
       panel.resolveWebviewView(mockWebviewView);
 
       // Panel now loads WORKSPACE_LOG_METADATA and always returns static HTML
-      expect(context.globalState.get).toHaveBeenCalledWith(
+      expect(context.workspaceState.get).toHaveBeenCalledWith(
         'WORKSPACE_LOG_METADATA',
       );
       expect(mockGetStaticHtml).toHaveBeenCalledWith(

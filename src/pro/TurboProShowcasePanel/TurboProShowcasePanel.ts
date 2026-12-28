@@ -50,8 +50,8 @@ export class TurboProShowcasePanel implements vscode.WebviewViewProvider {
   }
 
   private getHtml(): string {
-    // Get workspace log metadata from global state
-    const metadata = this.context.globalState.get<{
+    // The workspace log metadata that this window counted
+    const metadata = this.context.workspaceState.get<{
       totalLogs: number;
       totalFiles: number;
       repositories: Array<{
