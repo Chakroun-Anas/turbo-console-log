@@ -234,7 +234,8 @@
       },
       {
         "command": "turboConsoleLogPro.searchLogs",
-        "title": "Turbo Console Log Pro: Search Logs"
+        "title": "Turbo Console Log Pro: Search Logs",
+        "shortTitle": "Search Logs"
       },
       {
         "command": "turboConsoleLog.showReleasePanel",

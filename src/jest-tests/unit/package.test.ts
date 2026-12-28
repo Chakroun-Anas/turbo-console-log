@@ -86,6 +86,14 @@ describe('The "What\'s New" button', () => {
 });
 
 describe('Commands of the package', () => {
+  it('shows "Search Logs" at the top of the Pro panel, and its full name in the Command Palette', () => {
+    const command = commands.find(
+      ({ command }: Entry) => command === 'turboConsoleLogPro.searchLogs',
+    );
+    expect(command.shortTitle).toBe('Search Logs');
+    expect(command.title).toBe('Turbo Console Log Pro: Search Logs');
+  });
+
   it('has no shortcut left to activate Turbo Pro, but keeps the command', () => {
     expect(
       keybindings.filter(
