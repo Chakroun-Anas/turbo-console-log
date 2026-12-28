@@ -3,6 +3,7 @@
  */
 
 import type { ExtensionProperties } from '@/entities';
+import { quoteMessage } from '../constructDebuggingMsgContent/helpers/selectQuote';
 import { getLogFunction } from '../helpers/getLogFunction';
 
 const WRAPPER_OFFSET = 16;
@@ -22,18 +23,20 @@ export function constructDebuggingMsg(
   spacesBeforeMsg: string,
   logFunction: string,
 ): string {
-  // Construct wrapping message if enabled.
-  // PHP statements always end with a semicolon (omitting it is a syntax error),
-  // so the wrapper lines terminate with ';' regardless of `addSemicolonInTheEnd`.
-  const wrappingMsg = `${getLogFunction(logFunction)}(${extensionProperties.quote}${
-    extensionProperties.logMessagePrefix
-  } ${'-'.repeat(debuggingMsgContent.length - WRAPPER_OFFSET)}${
-    extensionProperties.logMessagePrefix
-  }${extensionProperties.quote});`;
+  const message = `${spacesBeforeMsg}${debuggingMsgContent}`;
+  if (!extensionProperties.wrapLogMessage) {
+    return message;
+  }
 
-  const debuggingMsg: string = extensionProperties.wrapLogMessage
-    ? `${spacesBeforeMsg}${wrappingMsg}\n${spacesBeforeMsg}${debuggingMsgContent}\n${spacesBeforeMsg}${wrappingMsg}`
-    : `${spacesBeforeMsg}${debuggingMsgContent}`;
-
-  return debuggingMsg;
+  const { logMessagePrefix, quote } = extensionProperties;
+  const dashes = '-'.repeat(
+    Math.max(debuggingMsgContent.length - WRAPPER_OFFSET, 4),
+  );
+  const label = quoteMessage(
+    `${logMessagePrefix} ${dashes}${logMessagePrefix}`,
+    quote,
+  );
+  // PHP statements always end with a semicolon, including wrapper lines.
+  const wrapper = `${spacesBeforeMsg}${getLogFunction(logFunction)}(${label});`;
+  return [wrapper, message, wrapper].join('\n');
 }

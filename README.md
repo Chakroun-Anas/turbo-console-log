@@ -113,7 +113,7 @@ Both editions are fully customizable through VS Code settings. Access via `Prefe
 - **`logMessagePrefix`** – Customize the prefix (default: `🚀`)
 - **`logMessageSuffix`** – Customize the suffix (default: `:`)
 - **`delimiterInsideMessage`** – Separator between log elements (default: `~`)
-- **`quote`** – Quote style: `"` (double), `'` (single), or `` ` `` (backticks)
+- **`quote`** – Quote style: `"` (double), `'` (single), or `` ` `` (backticks). In PHP, the backtick setting produces single-quoted strings.
 - **`wrapLogMessage`** – Wrap log messages in curly braces
 
 ### Context Information

@@ -37,8 +37,8 @@ describe('PHP selectQuote', () => {
     expect(result).toBe("'");
   });
 
-  it('should respect default quote setting', () => {
+  it('uses a PHP string delimiter instead of shell execution for backticks', () => {
     const result = selectQuote('`', '$var');
-    expect(result).toBe('`');
+    expect(result).toBe("'");
   });
 });

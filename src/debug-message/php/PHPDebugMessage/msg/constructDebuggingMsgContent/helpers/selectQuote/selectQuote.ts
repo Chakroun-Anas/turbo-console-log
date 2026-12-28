@@ -10,6 +10,11 @@
  * @returns The appropriate quote character
  */
 export function selectQuote(defaultQuote: string, content: string): string {
+  // PHP backticks execute a shell command. Use a literal string instead.
+  if (defaultQuote !== '"' && defaultQuote !== "'") {
+    return "'";
+  }
+
   // In PHP, double quotes allow variable interpolation, single quotes don't
   // If content contains double quotes, use single quotes
   if (content.includes('"')) {
@@ -21,4 +26,15 @@ export function selectQuote(defaultQuote: string, content: string): string {
   }
 
   return defaultQuote;
+}
+
+export function quoteMessage(
+  message: string,
+  defaultQuote: string,
+  selectedVar = message,
+): string {
+  const quote = selectQuote(defaultQuote, selectedVar);
+  // Only backslashes and apostrophes need escaping in PHP single-quoted strings.
+  const text = quote === "'" ? message.replace(/['\\]/g, '\\$&') : message;
+  return `${quote}${text}${quote}`;
 }
