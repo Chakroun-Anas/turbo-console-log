@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { contributes } from '../../../package.json';
 import { activate, deactivate } from '../../extension';
 import * as commandsModule from '../../commands';
 import * as helpers from '../../helpers';
@@ -83,6 +84,7 @@ describe('activate - command registration', () => {
     jest
       .spyOn(vscode.commands, 'executeCommand')
       .mockImplementation(executeCommandMock);
+    getConfigurationMock.mockReturnValue({ get: jest.fn() });
     jest
       .spyOn(vscode.workspace, 'getConfiguration')
       .mockImplementation(getConfigurationMock);
@@ -115,6 +117,72 @@ describe('activate - command registration', () => {
     (proUtilities.runProBundle as jest.Mock).mockResolvedValue(undefined);
     (proUtilities.updateProBundle as jest.Mock).mockResolvedValue(undefined);
     (proUtilities.proBundleNeedsUpdate as jest.Mock).mockReturnValue(false);
+  });
+
+  describe('keyboard shortcut exclusions', () => {
+    it('keeps all languages enabled by default and guards every shortcut', () => {
+      expect(contributes.configuration.properties).toHaveProperty(
+        ['turboConsoleLog.excludedLanguages'],
+        expect.objectContaining({ type: 'array', default: [] }),
+      );
+      expect(contributes.keybindings).toContainEqual(
+        expect.objectContaining({
+          command: 'turboConsoleLog.displayLogMessage',
+        }),
+      );
+      for (const { when } of contributes.keybindings) {
+        expect(when.split(/\s*&&\s*/)).toEqual(
+          expect.arrayContaining([
+            'editorTextFocus',
+            'editorLangId not in turboConsoleLog:excludedLanguages',
+          ]),
+        );
+      }
+    });
+
+    it('waits for the exclusion list on startup unless the setting is empty', () => {
+      for (const { when } of contributes.keybindings) {
+        expect(when).toContain(
+          "(turboConsoleLog:excludedLanguages || config.turboConsoleLog.excludedLanguages == '[]')",
+        );
+      }
+    });
+
+    it('sets the language list on activation and updates it when cleared', async () => {
+      const context = {
+        subscriptions: [],
+      } as unknown as vscode.ExtensionContext;
+      const get = jest.fn().mockReturnValue(['java', 'plaintext']);
+      getConfigurationMock.mockReturnValueOnce({ get });
+      const listener = { dispose: jest.fn() };
+      const onChange = jest.mocked(vscode.workspace.onDidChangeConfiguration);
+      onChange.mockReturnValueOnce(listener);
+
+      await activate(context);
+
+      expect(get).toHaveBeenCalledWith('excludedLanguages', []);
+      expect(executeCommandMock).toHaveBeenCalledWith(
+        'setContext',
+        'turboConsoleLog:excludedLanguages',
+        ['java', 'plaintext'],
+      );
+      expect(context.subscriptions).toContain(listener);
+      const [change] = onChange.mock.calls[0];
+      executeCommandMock.mockClear();
+      change({ affectsConfiguration: () => false });
+      expect(executeCommandMock).not.toHaveBeenCalled();
+
+      getConfigurationMock.mockReturnValueOnce({ get: () => [] });
+      change({
+        affectsConfiguration: (key) =>
+          key === 'turboConsoleLog.excludedLanguages',
+      });
+      expect(executeCommandMock).toHaveBeenCalledWith(
+        'setContext',
+        'turboConsoleLog:excludedLanguages',
+        [],
+      );
+    });
   });
 
   it('registers all commands returned by getAllCommands', () => {
