@@ -24,6 +24,8 @@ export function functionAssignmentLine(
   selectedVar: string,
 ): number {
   let insertionLine = selectionLine + 1;
+  const isSelected = (node: AcornNode): boolean =>
+    document.positionAt(node.start).line === selectionLine;
 
   walk(ast, (node: AcornNode): boolean | void => {
     // Case ①: const fn = (...) => {...} or function (...) {...}
@@ -34,6 +36,7 @@ export function functionAssignmentLine(
         if (
           isIdentifier(decl.id) &&
           decl.id.name === selectedVar &&
+          isSelected(decl) &&
           decl.init
         ) {
           const unwrapped = unwrap(decl.init);
@@ -71,6 +74,7 @@ export function functionAssignmentLine(
             member.property &&
             isIdentifier(member.property) &&
             member.property.name === selectedVar &&
+            isSelected(expr) &&
             assignment.right
           ) {
             const rhs = unwrap(assignment.right);

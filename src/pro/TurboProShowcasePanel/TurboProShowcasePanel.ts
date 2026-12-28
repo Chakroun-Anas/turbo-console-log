@@ -9,6 +9,7 @@ export class TurboProShowcasePanel implements vscode.WebviewViewProvider {
   constructor(
     private context: vscode.ExtensionContext,
     private launcherView: vscode.TreeView<string>,
+    private readonly releaseVersion: string,
   ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView) {
@@ -33,6 +34,9 @@ export class TurboProShowcasePanel implements vscode.WebviewViewProvider {
         case 'openUrl':
           vscode.env.openExternal(vscode.Uri.parse(message.url));
           break;
+        case 'showReleasePanel':
+          vscode.commands.executeCommand('turboConsoleLog.showReleasePanel');
+          break;
         case 'trackCtaClick': {
           // Track CTA click for analytics
           const telemetryService = createTelemetryService();
@@ -50,8 +54,8 @@ export class TurboProShowcasePanel implements vscode.WebviewViewProvider {
   }
 
   private getHtml(): string {
-    // Get workspace log metadata from global state
-    const metadata = this.context.globalState.get<{
+    // The workspace log metadata that this window counted
+    const metadata = this.context.workspaceState.get<{
       totalLogs: number;
       totalFiles: number;
       repositories: Array<{
@@ -79,6 +83,6 @@ export class TurboProShowcasePanel implements vscode.WebviewViewProvider {
         : 0;
 
     // Pro-only panel: Always show workspace analytics, Pro features, and Pro illustration
-    return getStaticHtml(logCount, metadata);
+    return getStaticHtml(logCount, metadata, this.releaseVersion);
   }
 }

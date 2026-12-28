@@ -11,6 +11,7 @@ jest.mock(
 );
 
 describe('PHP getEnclosingContext', () => {
+  const selectionOffset = 42;
   const phpParser = getPhpParser();
 
   // Mock functions
@@ -49,6 +50,7 @@ describe('PHP getEnclosingContext', () => {
         lineOfSelectedVar,
         true,
         true,
+        selectionOffset,
       );
 
       // Should use the optimized single-traversal function
@@ -57,6 +59,7 @@ describe('PHP getEnclosingContext', () => {
         ast,
         mockDocument,
         lineOfSelectedVar,
+        selectionOffset,
       );
       // Should NOT call enclosingBlockName when both are needed
       expect(mockEnclosingBlockName).not.toHaveBeenCalled();
@@ -118,6 +121,7 @@ describe('PHP getEnclosingContext', () => {
         lineOfSelectedVar,
         true,
         false,
+        selectionOffset,
       );
 
       expect(mockEnclosingBlockName).toHaveBeenCalledTimes(1);
@@ -126,6 +130,7 @@ describe('PHP getEnclosingContext', () => {
         mockDocument,
         lineOfSelectedVar,
         'class',
+        selectionOffset,
       );
       expect(mockFindEnclosingBlocks).not.toHaveBeenCalled();
       expect(result).toEqual({
@@ -177,6 +182,7 @@ describe('PHP getEnclosingContext', () => {
         lineOfSelectedVar,
         false,
         true,
+        selectionOffset,
       );
 
       expect(mockEnclosingBlockName).toHaveBeenCalledTimes(1);
@@ -185,6 +191,7 @@ describe('PHP getEnclosingContext', () => {
         mockDocument,
         lineOfSelectedVar,
         'function',
+        selectionOffset,
       );
       expect(mockFindEnclosingBlocks).not.toHaveBeenCalled();
       expect(result).toEqual({
@@ -285,7 +292,14 @@ describe('PHP getEnclosingContext', () => {
         functionName: 'execute',
       });
 
-      getEnclosingContext(ast, mockDocument, lineOfSelectedVar, true, true);
+      getEnclosingContext(
+        ast,
+        mockDocument,
+        lineOfSelectedVar,
+        true,
+        true,
+        selectionOffset,
+      );
 
       // Verify the optimized path was taken (1 call vs 2)
       expect(mockFindEnclosingBlocks).toHaveBeenCalledTimes(1);
@@ -295,7 +309,14 @@ describe('PHP getEnclosingContext', () => {
     it('should use single call for single block type requests', () => {
       mockEnclosingBlockName.mockReturnValue('TestClass');
 
-      getEnclosingContext(ast, mockDocument, lineOfSelectedVar, true, false);
+      getEnclosingContext(
+        ast,
+        mockDocument,
+        lineOfSelectedVar,
+        true,
+        false,
+        selectionOffset,
+      );
 
       expect(mockEnclosingBlockName).toHaveBeenCalledTimes(1);
       expect(mockFindEnclosingBlocks).toHaveBeenCalledTimes(0);

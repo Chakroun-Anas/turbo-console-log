@@ -10,7 +10,10 @@ import { templateStringChecker } from './templateStringChecker';
 import { propertyAccessAssignmentChecker } from './propertyAccessAssignmentChecker';
 import { functionParameterChecker } from './functionParamterChecker';
 import { binaryExpressionChecker } from './binaryExpressionChecker';
-import { rawPropertyAccessChecker } from './rawPropertyAccessChecker';
+import {
+  propertyAccessPath,
+  rawPropertyAccessChecker,
+} from './rawPropertyAccessChecker';
 import { propertyMethodCallChecker } from './propertyMethodCallChecker';
 import { withinReturnStatementChecker } from './withinReturnStatementChecker';
 import { withinConditionBlockChecker } from './withinConditionBlockChecker';
@@ -28,6 +31,7 @@ export {
   propertyAccessAssignmentChecker,
   functionParameterChecker,
   binaryExpressionChecker,
+  propertyAccessPath,
   rawPropertyAccessChecker,
   propertyMethodCallChecker,
   withinReturnStatementChecker,

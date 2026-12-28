@@ -7,3 +7,4 @@ export * from './types';
 export * from './guards';
 export * from './walk';
 export * from './parseCode';
+export { isInHtml } from './isInHtml';

@@ -4,6 +4,7 @@ import { showNotification } from '../ui';
 import { AxiosError } from 'axios';
 import {
   fetchProBundle,
+  hasProBundleStarted,
   runProBundle,
   writeProBundleToCache,
 } from '../pro/utilities';
@@ -13,7 +14,12 @@ import { writeToGlobalState } from '../helpers';
 export function activateTurboProBundleCommand(): Command {
   return {
     name: 'turboConsoleLog.activateTurboProBundle',
-    handler: async ({ extensionProperties, context, launcherView }) => {
+    handler: async ({
+      extensionProperties,
+      context,
+      launcherView,
+      releaseLauncherView,
+    }) => {
       const licenseKey = (
         await vscode.window.showInputBox({
           placeHolder: 'Enter your Turbo Pro license key',
@@ -79,12 +85,30 @@ export function activateTurboProBundleCommand(): Command {
         writeToGlobalState(context, 'trial-expires-at', undefined);
         writeToGlobalState(context, 'trial-status', undefined);
 
-        runProBundle(extensionProperties, proBundle, context);
+        const wasProRunning = hasProBundleStarted();
+        await runProBundle(extensionProperties, proBundle, context);
         writeProBundleToCache(context, licenseKey, proBundle, version);
-        showNotification(
-          '🎉 Turbo Console Log Pro Activated, reload your window please!',
-          10000,
+
+        if (releaseLauncherView) {
+          releaseLauncherView.badge = undefined;
+        }
+        vscode.commands.executeCommand(
+          'workbench.view.extension.turboConsoleLogProPanelContainer',
         );
+
+        // The first run sets everything up without a reload. A second one in
+        // the same window cannot replace the commands of the first.
+        if (wasProRunning) {
+          const action = await vscode.window.showInformationMessage(
+            '🎉 Turbo Console Log Pro Activated! Pro was already running in this window, please reload it to finish.',
+            'Reload now',
+          );
+          if (action === 'Reload now') {
+            vscode.commands.executeCommand('workbench.action.reloadWindow');
+          }
+          return;
+        }
+        showNotification('🎉 Turbo Console Log Pro Activated!', 10000);
       } catch (error) {
         console.error('Turbo Pro activation failed: ', error);
         const genericErrorMsg =

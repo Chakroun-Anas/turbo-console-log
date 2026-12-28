@@ -7,13 +7,21 @@ import {
   isIdentifier,
   isObjectExpression,
   isProperty,
+  isPropertyDefinition,
+  findPropertyAccessByName,
+  findSelectedName,
+  nodesAround,
+  readsBlocklessArrowParameter,
+  selectionStart,
   patternBindingIdentifiers,
+  patternBindsName,
   type AcornNode,
   type ArrowFunctionExpression,
   type BlockStatement,
   type FunctionDeclaration,
   type FunctionExpression,
 } from '../../acorn-utils';
+import { variablesRead, writeOf, writeSeen } from '../../logPlace';
 
 export type TransformableFunction =
   | FunctionDeclaration
@@ -51,9 +59,15 @@ const IGNORED_KEYS = new Set([
  * The function whose body the transformer rewrites to log `selectedVar` on the
  * zero-based `line`, or undefined when a plain line insertion is enough.
  *
+ * When the column of the selection is known, only the functions around it are
+ * considered: the arrow of `useMemo(() => store.id, [store])` is not opened for
+ * the `store` of the list.
+ *
  * Only a function that owns the selection qualifies, so a same-line arrow that
  * merely mentions the name as a member property (`state.auth.user`), an object
  * key (`{ status: v }`) or inside a nested function is left alone:
+ * - a property selected alone (`price` in `(item) => item.price`) is read
+ *   through a parameter: the arrow around it is rewritten;
  * - a parameter binding the name on that line wins: its function is rewritten
  *   when its body has no line of its own to receive the log (an expression
  *   body, or a block whose content or closing brace sits on the brace line);
@@ -67,10 +81,40 @@ export function findTransformationTarget(
   document: TextDocument,
   line: number,
   selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  const arrow =
+    arrowAround(ast, document, line, selectedVar, selectionColumn) ??
+    arrowOfProperty(ast, document, line, selectedVar, selectionColumn);
+  if (arrow) return arrow;
+
+  return (
+    ownerOfName(ast, document, line, selectedVar, selectionColumn) ??
+    arrowInClassField(ast, document, line, selectedVar, selectionColumn)
+  );
+}
+
+function ownerOfName(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
 ): TransformableFunction | undefined {
   // `item.label`, `item?.label` and `item[0]` all resolve through `item`.
   const name = selectedVar.trim().match(/^[A-Za-z_$][\w$]*/)?.[0];
   if (!name) return undefined;
+
+  const selected = findSelectedName(ast, document, line, name, selectionColumn);
+  if (selected?.kind === 'property') return undefined;
+  const start =
+    selectionColumn === undefined
+      ? undefined
+      : selectionStart(document, line, selectedVar, selectionColumn);
+  const isAroundSelection = (owner: Owner): boolean =>
+    start === undefined ||
+    owner === undefined ||
+    (owner.start <= start && start < owner.end);
 
   const { parameterOwners, referenceOwners, keyOwners } = collectOccurrences(
     ast,
@@ -78,20 +122,157 @@ export function findTransformationTarget(
     (node) => document.positionAt(node.start).line === line,
   );
 
-  const parameterOwner = smallest(parameterOwners);
+  // `input.has(topic)` also needs the function that declares `topic`
+  const selectedNodes =
+    start === undefined
+      ? []
+      : nodesAround(ast, start, start + selectedVar.length);
+  const variablesOwner = ownerOfVariables(
+    selectedNodes,
+    (node) => document.positionAt(node.start).line === line,
+  );
+  // A block on one line gets the log beside the statement of the selection
+  if (variablesOwner && hasContentOnBraceLine(variablesOwner, document)) {
+    return undefined;
+  }
+  const parameterOwner =
+    variablesOwner && hasExpressionBody(variablesOwner)
+      ? variablesOwner
+      : smallest(parameterOwners.filter(isAroundSelection));
   if (parameterOwner) {
+    if (isWrittenInBlock(parameterOwner, selectedNodes, document)) {
+      return undefined;
+    }
     return hasExpressionBody(parameterOwner) ||
       hasContentOnBraceLine(parameterOwner, document)
       ? parameterOwner
       : undefined;
   }
-  const owners = referenceOwners.length > 0 ? referenceOwners : keyOwners;
+  const innermost = selected?.around.filter(isFunctionNode).pop();
+  const ownersOnLine = referenceOwners.length > 0 ? referenceOwners : keyOwners;
+  const owners = selected
+    ? [innermost]
+    : ownersOnLine.filter(isAroundSelection);
   return smallest(
     owners.filter(
       (owner): owner is TransformableFunction =>
         owner !== undefined && hasExpressionBody(owner),
     ),
   );
+}
+
+/**
+ * The innermost function with a parameter on the line that an expression reads:
+ * `item` in `list[item]`.
+ */
+function ownerOfVariables(
+  nodes: AcornNode[],
+  isOnLine: (node: AcornNode) => boolean,
+): TransformableFunction | undefined {
+  const selected = nodes[nodes.length - 1] as AcornNode | undefined;
+  if (!selected || isIdentifier(selected)) return undefined;
+  const names = variablesRead(selected);
+  return nodes
+    .filter(isFunctionNode)
+    .filter(({ params }) =>
+      params.some(
+        (param) =>
+          !nodes.includes(param) &&
+          isOnLine(param) &&
+          names.some((name) => patternBindsName(param, name)),
+      ),
+    )
+    .pop();
+}
+
+/** Whether a function with a block gives its value to the selection. */
+function isWrittenInBlock(
+  { body }: TransformableFunction,
+  nodes: AcornNode[],
+  document: TextDocument,
+): boolean {
+  if (!body || !isBlockStatement(body) || !nodes.includes(body)) return false;
+  const { start, end } = nodes[nodes.length - 1];
+  const own = nodes.slice(nodes.indexOf(body));
+  return (
+    writeOf(own, start, end) !== undefined ||
+    writeSeen(body, nodes, start, end, document.getText()) !== undefined
+  );
+}
+
+/**
+ * The arrow without a block that runs the selection, `flag.value` in
+ * `computed(() => flag.value === 1)`: the log runs with it, each time.
+ */
+function arrowAround(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  if (selectionColumn === undefined) return undefined;
+  const start = selectionStart(document, line, selectedVar, selectionColumn);
+  if (start === undefined) return undefined;
+
+  const nodes = nodesAround(ast, start, start + selectedVar.length);
+  const owner = nodes.filter(isFunctionNode).pop();
+  return owner?.body && hasExpressionBody(owner) && nodes.includes(owner.body)
+    ? owner
+    : undefined;
+}
+
+/** The arrow without a block whose parameter the selected property is read from. */
+function arrowOfProperty(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  const access = findPropertyAccessByName(
+    ast,
+    document,
+    line,
+    selectedVar,
+    selectionColumn,
+  );
+  if (!access || !readsBlocklessArrowParameter(ast, access)) return undefined;
+
+  const owner = nodesAround(ast, access.start, access.end)
+    .filter(isFunctionNode)
+    .pop();
+  return owner?.body &&
+    hasExpressionBody(owner) &&
+    owner.body.start <= access.start
+    ? owner
+    : undefined;
+}
+
+/**
+ * The arrow without a block around a selection in a class field, `this.items`
+ * in `count = computed(() => this.items.length)`: the only place for its log.
+ */
+function arrowInClassField(
+  ast: AcornNode,
+  document: TextDocument,
+  line: number,
+  selectedVar: string,
+  selectionColumn?: number,
+): TransformableFunction | undefined {
+  const start = selectionStart(document, line, selectedVar, selectionColumn);
+  if (start === undefined) return undefined;
+
+  const nodes = nodesAround(ast, start, start + selectedVar.length);
+  const inField = nodes.slice(nodes.map(isPropertyDefinition).indexOf(true));
+  const owner = inField.filter(isFunctionNode).pop();
+  return isPropertyDefinition(inField[0]) &&
+    !inField.some(isBlockStatement) &&
+    owner?.body &&
+    owner.body.start <= start &&
+    hasExpressionBody(owner)
+    ? owner
+    : undefined;
 }
 
 function collectOccurrences(

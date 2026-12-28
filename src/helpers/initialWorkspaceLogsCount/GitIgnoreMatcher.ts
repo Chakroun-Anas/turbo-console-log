@@ -20,25 +20,29 @@ export class GitIgnoreMatcher {
   async init(): Promise<void> {
     this.workspaceFolders = [...(vscode.workspace.workspaceFolders ?? [])];
 
-    const workspaceRoot = this.workspaceFolders[0]?.uri.fsPath;
-    if (!workspaceRoot) return;
-
     // Use fast-glob instead of vscode.workspace.findFiles to respect essential ignore patterns.
     // Hidden folders and symlinked folders are skipped for the same reasons as
     // in collectFilesWithLogs: the first are walked otherwise, the second can loop.
-    const gitIgnorePaths = await fastGlob(['**/.gitignore'], {
-      cwd: workspaceRoot,
-      absolute: true,
-      ignore: ['**/node_modules/**', '**/.*/**'],
-      followSymbolicLinks: false,
-    });
+    const gitIgnorePaths = (
+      await Promise.all(
+        this.workspaceFolders.map((folder) =>
+          fastGlob(['**/.gitignore'], {
+            cwd: folder.uri.fsPath,
+            absolute: true,
+            ignore: ['**/node_modules/**', '**/.*/**'],
+            followSymbolicLinks: false,
+          }),
+        ),
+      )
+    ).flat();
 
     const limit = pLimit(16);
 
     const tasks = gitIgnorePaths.map((gitignorePath) =>
       limit(() => {
         try {
-          const gitignoreDir = path.dirname(gitignorePath);
+          // fast-glob gives `/` on Windows too, unlike the paths of VS Code
+          const gitignoreDir = path.dirname(path.normalize(gitignorePath));
 
           // Read .gitignore content synchronously
           const rulesContent = fs.readFileSync(gitignorePath, 'utf8');
@@ -64,8 +68,9 @@ export class GitIgnoreMatcher {
     await Promise.all(tasks);
   }
 
-  ignores(absolutePath: string): boolean {
+  ignores(filePath: string): boolean {
     try {
+      const absolutePath = path.normalize(filePath);
       // Fast path: check cache for parent directory's workspace root
       const parentDir = path.dirname(absolutePath);
       let root = this.pathToRootCache.get(parentDir);
@@ -111,7 +116,7 @@ export class GitIgnoreMatcher {
       return false;
     } catch (error) {
       console.error(
-        `Failed to check if path should be ignored "${absolutePath}":`,
+        `Failed to check if path should be ignored "${filePath}":`,
         error instanceof Error ? error.message : error,
       );
       return true; // Assume problematic files should be ignored

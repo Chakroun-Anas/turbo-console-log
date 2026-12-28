@@ -27,10 +27,12 @@ import { initialWorkspaceLogsCount } from './initialWorkspaceLogsCount/initialWo
 import { listenToFileOpeningNotifications } from './listenToFileOpeningNotifications';
 import { allNotificationHandlers } from './notificationHandlers';
 import { setupNotificationListeners } from './setupNotificationListeners';
-import { shouldShowReleasePanel, RELEASE_PANEL_VERSIONS } from './shouldShowReleasePanel';
+import {
+  shouldShowReleasePanel,
+  RELEASE_PANEL_VERSIONS,
+} from './shouldShowReleasePanel';
 import { resolveReleaseVersion } from './resolveReleaseVersion';
 import { activateReleaseLauncherMode } from './activateReleaseLauncherMode';
-import { createReleasePanelStatusBarItem } from './createReleasePanelStatusBarItem';
 
 export {
   readFromGlobalState,
@@ -64,5 +66,4 @@ export {
   RELEASE_PANEL_VERSIONS,
   resolveReleaseVersion,
   activateReleaseLauncherMode,
-  createReleasePanelStatusBarItem,
 };

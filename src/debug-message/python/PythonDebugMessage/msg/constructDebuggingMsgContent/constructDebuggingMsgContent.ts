@@ -22,6 +22,7 @@ export function constructDebuggingMsgContent(
     'wrapLogMessage' | 'insertEmptyLineAfterLogMessage'
   >,
   logFunction: string,
+  selectionOffset?: number,
 ): string {
   const {
     includeFilename,
@@ -45,6 +46,7 @@ export function constructDebuggingMsgContent(
     lineOfSelectedVar,
     insertEnclosingClass,
     insertEnclosingFunction,
+    selectionOffset,
   );
 
   const parts: string[] = [];
@@ -58,7 +60,9 @@ export function constructDebuggingMsgContent(
       delimiterInsideMessage,
     ),
   );
-  parts.push(...addEnclosingContext(className, functionName, delimiterInsideMessage));
+  parts.push(
+    ...addEnclosingContext(className, functionName, delimiterInsideMessage),
+  );
   parts.push(...addVariable(selectedVar, logMessageSuffix));
 
   return buildLogMessage(parts, logFunction, quote, selectedVar);

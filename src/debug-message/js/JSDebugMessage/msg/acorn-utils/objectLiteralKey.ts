@@ -18,7 +18,7 @@ import {
 } from './guards';
 import { type EnclosingStatement } from './enclosingStatement';
 import { isTransparentWrapper } from './transparentWrapper';
-import { walk } from './walk';
+import { nodesAround } from './nodesAround';
 
 /**
  * What the outermost object literal of a key chain is bound to:
@@ -66,7 +66,8 @@ export function findObjectLiteralKey(
   end: number,
   name: string,
 ): ObjectLiteralKey | undefined {
-  const chain = ancestorChain(ast, start, end);
+  // The key and the value of `{ name }` are both at the end, which is harmless
+  const chain = nodesAround(ast, start, end);
   const propertyIndex = findKeyIndex(chain, start, end, name);
   if (propertyIndex < 1 || !isObjectExpression(chain[propertyIndex - 1])) {
     return undefined;
@@ -102,20 +103,6 @@ export function findObjectLiteralKey(
   };
 }
 
-/**
- * Every node whose range covers `[start, end]`, outermost first: the path from
- * the root to the selection (shorthand properties add their key and value
- * copies at the end, which is harmless for climbing).
- */
-function ancestorChain(ast: AcornNode, start: number, end: number) {
-  const chain: AcornNode[] = [];
-  walk(ast, (node: AcornNode): boolean | void => {
-    if (node.start > start || node.end < end) return true; // Skip the subtree
-    chain.push(node);
-  });
-  return chain;
-}
-
 function findKeyIndex(
   chain: AcornNode[],
   start: number,
@@ -126,6 +113,7 @@ function findKeyIndex(
     const node = chain[index];
     if (
       isProperty(node) &&
+      !node.computed && // `[name]: value` reads the variable `name`
       isIdentifier(node.key) &&
       node.key.name === name &&
       node.key.start <= start &&

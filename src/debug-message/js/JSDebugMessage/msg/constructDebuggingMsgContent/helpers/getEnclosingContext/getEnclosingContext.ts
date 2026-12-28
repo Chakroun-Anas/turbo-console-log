@@ -15,6 +15,7 @@ import type { AcornNode } from '../../../acorn-utils';
  * @param lineOfSelectedVar The line number of the selected variable
  * @param insertEnclosingClass Whether to include the enclosing class name
  * @param insertEnclosingFunction Whether to include the enclosing function name
+ * @param selectionOffset Where the selection starts, when it is known
  * @returns Object containing className and functionName
  */
 export function getEnclosingContext(
@@ -23,6 +24,7 @@ export function getEnclosingContext(
   lineOfSelectedVar: number,
   insertEnclosingClass: boolean,
   insertEnclosingFunction: boolean,
+  selectionOffset?: number,
 ): { className: string; functionName: string } {
   // Early exit if neither is needed
   if (!insertEnclosingClass && !insertEnclosingFunction) {
@@ -38,17 +40,24 @@ export function getEnclosingContext(
         document,
         lineOfSelectedVar,
         'function',
+        selectionOffset,
       ),
     };
   }
 
   if (!insertEnclosingFunction) {
     return {
-      className: enclosingBlockName(ast, document, lineOfSelectedVar, 'class'),
+      className: enclosingBlockName(
+        ast,
+        document,
+        lineOfSelectedVar,
+        'class',
+        selectionOffset,
+      ),
       functionName: '',
     };
   }
 
   // If both are needed, find them in a SINGLE traversal (most efficient!)
-  return findEnclosingBlocks(ast, document, lineOfSelectedVar);
+  return findEnclosingBlocks(ast, document, lineOfSelectedVar, selectionOffset);
 }

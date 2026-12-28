@@ -3,7 +3,7 @@
  */
 
 import { getLogFunction } from '../../../helpers/getLogFunction';
-import { selectQuote } from '../selectQuote';
+import { quotable, selectQuote } from '../selectQuote';
 
 /**
  * Builds the final log message string from parts.
@@ -24,7 +24,7 @@ export function buildLogMessage(
   const logFn = getLogFunction(logFunction);
   const quoteToUse = selectQuote(quote, selectedVar);
   const semicolon = addSemicolon ? ';' : '';
-  const message = parts.join('');
+  const message = quotable(parts.join(''), quoteToUse);
 
   return `${logFn}(${quoteToUse}${message}${quoteToUse}, ${selectedVar})${semicolon}`;
 }

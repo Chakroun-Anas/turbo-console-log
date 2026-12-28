@@ -8,12 +8,19 @@ import {
 } from '../../python-parser-utils/walk';
 import { isAssignStatement } from '../../python-parser-utils/guards';
 
+/** Line breaks, with the comment or the backslash in front of them. */
+const LINE_BREAKS = '(?:[ \\t]*(?:\\\\|#.*)?\\r?\\n)*[ \\t]*';
+
 /**
  * Test whether `varName` appears as a standalone identifier (word-boundary
- * match) inside `text`. Prevents "x" from matching "x_total".
+ * match) inside `text`. Prevents "x" from matching "x_total". The text may
+ * break the line around the dots and the brackets of `user.roles[0]`.
  */
 export function varAppearsInText(text: string, varName: string): boolean {
-  const escaped = varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = varName
+    .split(/(?<=[.[])|(?=[.[])/)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join(LINE_BREAKS);
   return new RegExp(`(?<![a-zA-Z0-9_])${escaped}(?![a-zA-Z0-9_])`).test(text);
 }
 

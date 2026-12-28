@@ -94,6 +94,19 @@ describe('updateProBundle', () => {
       error,
     );
   });
+  it('keeps the bundle it had when the new one does not run', async () => {
+    jest.mocked(proUtilities.isOnline).mockResolvedValue(true);
+    jest.mocked(proUtilities.fetchProBundle).mockResolvedValue('DAMAGED');
+    jest
+      .mocked(proUtilities.runProBundle)
+      .mockRejectedValue(new Error('run failed'));
+
+    await expect(
+      updateProBundle(fakeContext, '3.0.0', 'LICENSE123', fakeProps),
+    ).rejects.toThrow('run failed');
+
+    expect(proUtilities.writeProBundleToCache).not.toHaveBeenCalled();
+  });
   it('shows error and throws if runProBundle fails', async () => {
     jest.mocked(proUtilities.isOnline).mockResolvedValue(true);
     const error = new Error('run failed');

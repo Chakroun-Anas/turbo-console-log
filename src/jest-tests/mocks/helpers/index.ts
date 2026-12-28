@@ -6,6 +6,7 @@ import { makeDebugMessage } from './makeDebugMessage';
 import { makeExtensionContext } from './makeExtensionContext';
 import { createMockChangeEvent } from './createMockChangeEvent';
 import { getPhpParser } from './phpParserHelper';
+import { makeFakeVsCode, makeWebviewView } from './fakeVsCode';
 
 export {
   makeTextDocument,
@@ -16,4 +17,6 @@ export {
   makeExtensionContext,
   createMockChangeEvent,
   getPhpParser,
+  makeFakeVsCode,
+  makeWebviewView,
 };

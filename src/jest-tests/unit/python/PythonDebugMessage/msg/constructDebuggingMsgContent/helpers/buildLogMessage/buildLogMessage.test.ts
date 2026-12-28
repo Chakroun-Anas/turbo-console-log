@@ -30,11 +30,21 @@ describe('Python buildLogMessage', () => {
     });
   });
 
+  it('should print the % of the selection as it is, with logging', () => {
+    const parts = ['🚀 ~ ', 'index % 2', ':'];
+    expect(buildLogMessage(parts, 'logging.info', '"', 'index % 2')).toBe(
+      'logging.info("🚀 ~ index %% 2: %s", index % 2)',
+    );
+    expect(buildLogMessage(parts, 'print', '"', 'index % 2')).toBe(
+      'print("🚀 ~ index % 2:", index % 2)',
+    );
+  });
+
   describe('quote selection behavior', () => {
     it('should switch to single quotes when the variable contains a double quote', () => {
       const parts = ['Log ~ ', 'msg', ':'];
       const result = buildLogMessage(parts, 'print', '"', 'msg == "x"');
-      expect(result).toBe("print('Log ~ msg:', msg == \"x\")");
+      expect(result).toBe('print(\'Log ~ msg:\', msg == "x")');
     });
 
     it('should switch to double quotes when the variable contains a single quote', () => {

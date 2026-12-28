@@ -1,7 +1,7 @@
 // v3.31.0 Christmas promo: 40% off Turbo Pro, every tier and every
 // currency, until the end of Christmas Day (2026-12-26T00:00:00Z, UTC). The
 // same switch drives the Christmas decorations of the freemium and release
-// panels and the status-bar countdown.
+// panels and the offer of the release panel.
 // countdownTarget is the sole on/off switch, checked fresh on every call to
 // isCampaignLive() below, with no separate flag to fall out of sync with it.
 // Must mirror the website's src/constants/campaign.ts exactly: there is no

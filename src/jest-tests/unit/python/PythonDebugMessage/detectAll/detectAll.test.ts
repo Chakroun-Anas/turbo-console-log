@@ -223,9 +223,7 @@ describe('detectAll (Python)', () => {
     });
 
     it('should detect a custom log function', async () => {
-      const document = makeTextDocument([
-        'logger.debug("🚀 ~ data:", data)',
-      ]);
+      const document = makeTextDocument(['logger.debug("🚀 ~ data:", data)']);
 
       mockLogMsgIndent.mockReturnValue('');
       mockFsReadFileSync.mockReturnValue(document.getText());
@@ -277,9 +275,7 @@ describe('detectAll (Python)', () => {
 
   describe('Turbo vs non-Turbo markers', () => {
     it('should mark log with both prefix and delimiter as isTurboConsoleLog: true', async () => {
-      const document = makeTextDocument([
-        'print("🚀 ~ variable:", variable)',
-      ]);
+      const document = makeTextDocument(['print("🚀 ~ variable:", variable)']);
 
       mockLogMsgIndent.mockReturnValue('');
       mockFsReadFileSync.mockReturnValue(document.getText());
@@ -456,9 +452,7 @@ describe('detectAll (Python)', () => {
     });
 
     it('should NOT detect // as a Python comment — only # is valid', async () => {
-      const document = makeTextDocument([
-        '// print("🚀 ~ value:", value)',
-      ]);
+      const document = makeTextDocument(['// print("🚀 ~ value:", value)']);
 
       mockFsReadFileSync.mockReturnValue(document.getText());
 
@@ -712,6 +706,36 @@ describe('detectAll (Python)', () => {
     });
   });
 
+  describe('A variable with the name of the log function', () => {
+    it.each([
+      'log = logging.getLogger(__name__)',
+      'log=logging.getLogger(__name__)',
+      'log: logging.Logger = logging.getLogger(__name__)',
+      '# log = logging.getLogger(__name__)',
+    ])('should not detect %s as a log', async (assignment) => {
+      const document = makeTextDocument([
+        'import logging',
+        assignment,
+        'log("started")',
+        '# log("stopped")',
+      ]);
+
+      mockLogMsgIndent.mockReturnValue('');
+      mockFsReadFileSync.mockReturnValue(document.getText());
+
+      const result = await detectAll(
+        fs,
+        vscode,
+        '/test/file.py',
+        'log',
+        defaultExtensionProperties.logMessagePrefix,
+        defaultExtensionProperties.delimiterInsideMessage,
+      );
+
+      expect(result.map(({ lines }) => lines[0].start.line)).toEqual([2, 3]);
+    });
+  });
+
   describe('Edge cases', () => {
     it('should handle empty document', async () => {
       const document = makeTextDocument([]);
@@ -942,9 +966,7 @@ describe('detectAll (Python)', () => {
     });
 
     it('should handle special regex characters in the log function name', async () => {
-      const document = makeTextDocument([
-        '$logger.info("🚀 ~ value:", value)',
-      ]);
+      const document = makeTextDocument(['$logger.info("🚀 ~ value:", value)']);
 
       mockLogMsgIndent.mockReturnValue('');
       mockFsReadFileSync.mockReturnValue(document.getText());
@@ -963,9 +985,7 @@ describe('detectAll (Python)', () => {
     });
 
     it('should handle special regex characters in prefix and delimiter', async () => {
-      const document = makeTextDocument([
-        'print("[DEBUG] | value:", value)',
-      ]);
+      const document = makeTextDocument(['print("[DEBUG] | value:", value)']);
 
       mockLogMsgIndent.mockReturnValue('');
       mockFsReadFileSync.mockReturnValue(document.getText());

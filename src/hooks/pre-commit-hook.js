@@ -86,6 +86,37 @@ function restageFiles(filePaths) {
   return allOk;
 }
 
+/**
+ * The index the commit is made from, which git names to its hooks. It is a
+ * temporary one for `git commit -a` and `git commit <file>`.
+ */
+function committedIndex() {
+  const file = process.env.GIT_INDEX_FILE;
+  return file ? path.resolve(file) : undefined;
+}
+
+/**
+ * `git commit <file>` commits from an index of its own, and has the usual one
+ * ready next to it, as `index.lock`: clean that one too, or the removed logs
+ * would show as staged once the commit is done. The commit does not need it, so
+ * a failure here does not stop it.
+ */
+function restageInIndexThatStays(filePaths) {
+  const index = committedIndex();
+  if (!index || !path.basename(index).startsWith('next-index-')) return;
+  try {
+    execFileSync('git', ['add', '--', ...filePaths], {
+      stdio: 'ignore',
+      env: {
+        ...process.env,
+        GIT_INDEX_FILE: path.join(path.dirname(index), 'index.lock'),
+      },
+    });
+  } catch {
+    /* the commit itself is right */
+  }
+}
+
 function run() {
   const root = repoToplevel();
   const pointerPath = pointerPathForRoot(root);
@@ -119,7 +150,11 @@ function run() {
 
   const client = net.createConnection(connectArg, () => {
     client.write(
-      JSON.stringify({ type: 'pre-commit', repoPath: root }) + '\n',
+      JSON.stringify({
+        type: 'pre-commit',
+        repoPath: root,
+        indexFile: committedIndex(),
+      }) + '\n',
     );
   });
 
@@ -155,6 +190,9 @@ function run() {
       );
       settle(1);
       return;
+    }
+    if (response.filesToRestage?.length > 0) {
+      restageInIndexThatStays(response.filesToRestage);
     }
     settle(0);
   });

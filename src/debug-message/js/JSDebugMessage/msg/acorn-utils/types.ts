@@ -101,6 +101,7 @@ export interface FunctionExpression extends AcornNode {
 export interface ArrowFunctionExpression extends AcornNode {
   type: 'ArrowFunctionExpression';
   params: AcornNode[];
+  returnType?: AcornNode;
   body: AcornNode;
   expression: boolean;
 }

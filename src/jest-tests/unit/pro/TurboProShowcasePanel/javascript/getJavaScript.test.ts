@@ -40,6 +40,13 @@ describe('getJavaScript', () => {
     expect(result).toContain("command: 'dismiss'");
   });
 
+  it('includes a showReleasePanel function that posts a showReleasePanel command', () => {
+    const result = getJavaScript();
+
+    expect(result).toContain('function showReleasePanel()');
+    expect(result).toContain("command: 'showReleasePanel'");
+  });
+
   it('should include countdown functionality', () => {
     const result = getJavaScript();
 

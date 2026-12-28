@@ -1,9 +1,10 @@
-import { TextDocument, Position } from 'vscode';
+import { TextDocument } from 'vscode';
 import {
   type AcornNode,
   isCallExpression,
   isMemberExpression,
   isReturnStatement,
+  selectionStart,
   walk,
 } from '../../acorn-utils';
 
@@ -61,13 +62,17 @@ export function propertyMethodCallChecker(
   document: TextDocument,
   selectionLine: number,
   selectedText: string,
+  selectionColumn?: number,
 ) {
   // Locate the selection in the source
-  const lineText = document.lineAt(selectionLine).text;
-  const charIndex = lineText.indexOf(selectedText);
-  if (charIndex === -1) return { isChecked: false };
+  const startOffset = selectionStart(
+    document,
+    selectionLine,
+    selectedText,
+    selectionColumn,
+  );
+  if (startOffset === undefined) return { isChecked: false };
 
-  const startOffset = document.offsetAt(new Position(selectionLine, charIndex));
   const endOffset = startOffset + selectedText.length;
 
   const sourceCode = document.getText();
