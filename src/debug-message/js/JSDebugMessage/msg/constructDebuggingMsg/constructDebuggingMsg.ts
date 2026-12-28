@@ -20,15 +20,16 @@ export function constructDebuggingMsg(
   spacesBeforeMsg: string,
   logFunction: string,
 ): string {
-  const wrappingMsg = `${getLogFunction(logFunction)}(${extensionProperties.quote}${
-    extensionProperties.logMessagePrefix
-  } ${'-'.repeat(debuggingMsgContent.length - WRAPPER_OFFSET)}${
-    extensionProperties.logMessagePrefix
-  }${extensionProperties.quote})${
-    extensionProperties.addSemicolonInTheEnd ? ';' : ''
-  }`;
-  const debuggingMsg: string = extensionProperties.wrapLogMessage
-    ? `${spacesBeforeMsg}${wrappingMsg}\n${spacesBeforeMsg}${debuggingMsgContent}\n${spacesBeforeMsg}${wrappingMsg}`
-    : `${spacesBeforeMsg}${debuggingMsgContent}`;
-  return debuggingMsg;
+  const message = `${spacesBeforeMsg}${debuggingMsgContent}`;
+  if (!extensionProperties.wrapLogMessage) {
+    return message;
+  }
+
+  const { logMessagePrefix, quote, addSemicolonInTheEnd } = extensionProperties;
+  const dashes = '-'.repeat(
+    Math.max(debuggingMsgContent.length - WRAPPER_OFFSET, 4),
+  );
+  const label = `${quote}${logMessagePrefix} ${dashes}${logMessagePrefix}${quote}`;
+  const wrapper = `${spacesBeforeMsg}${getLogFunction(logFunction)}(${label})${addSemicolonInTheEnd ? ';' : ''}`;
+  return [wrapper, message, wrapper].join('\n');
 }
