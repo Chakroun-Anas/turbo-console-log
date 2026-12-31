@@ -43,9 +43,10 @@ export async function detectAll(
   customLogFunction: ExtensionProperties['logFunction'],
   logMessagePrefix: ExtensionProperties['logMessagePrefix'],
   delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
+  sourceCodeOverride?: string,
 ): Promise<Message[]> {
   try {
-    const sourceCode = fs.readFileSync(filePath, 'utf8');
+    const sourceCode = sourceCodeOverride ?? fs.readFileSync(filePath, 'utf8');
 
     if (!hasLogs(sourceCode, customLogFunction)) {
       return [];
