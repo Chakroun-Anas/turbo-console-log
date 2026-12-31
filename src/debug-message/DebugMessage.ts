@@ -20,5 +20,6 @@ export interface DebugMessage {
     logFunction: ExtensionProperties['logFunction'],
     logMessagePrefix: ExtensionProperties['logMessagePrefix'],
     delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
+    sourceCodeOverride?: string,
   ): Promise<Message[]>;
 }

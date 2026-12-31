@@ -33,6 +33,7 @@ export const jsDebugMessage: DebugMessage = {
     logFunction: ExtensionProperties['logFunction'],
     logMessagePrefix: ExtensionProperties['logMessagePrefix'],
     delimiterInsideMessage: ExtensionProperties['delimiterInsideMessage'],
+    sourceCodeOverride?: string,
   ): Promise<Message[]> {
     return detectAll(
       fs,
@@ -41,6 +42,7 @@ export const jsDebugMessage: DebugMessage = {
       logFunction,
       logMessagePrefix,
       delimiterInsideMessage,
+      sourceCodeOverride,
     );
   },
 };

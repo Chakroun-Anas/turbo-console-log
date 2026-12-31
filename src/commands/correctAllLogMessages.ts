@@ -33,6 +33,7 @@ export function correctAllLogMessagesCommand(): Command {
 
       const runtime = resolveDebugRuntime(document);
 
+      const documentVersion = document.version;
       const logMessages: Message[] = await runtime.debugMessage.detectAll(
         fs,
         vscode,
@@ -40,7 +41,9 @@ export function correctAllLogMessagesCommand(): Command {
         extensionProperties.logFunction,
         extensionProperties.logMessagePrefix,
         extensionProperties.delimiterInsideMessage,
+        document.getText(),
       );
+      if (document.version !== documentVersion) return;
 
       const edits: { range: vscode.Range; newText: string }[] = [];
       let updatedCount = 0;

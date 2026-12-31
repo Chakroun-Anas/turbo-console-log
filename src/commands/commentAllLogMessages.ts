@@ -19,6 +19,7 @@ export function commentAllLogMessagesCommand(): Command {
 
       const document: vscode.TextDocument = editor.document;
       const runtime = resolveDebugRuntime(document);
+      const documentVersion = document.version;
       const logMessages: Message[] = await runtime.debugMessage.detectAll(
         fs,
         vscode,
@@ -26,7 +27,9 @@ export function commentAllLogMessagesCommand(): Command {
         logFunction,
         logMessagePrefix,
         delimiterInsideMessage,
+        document.getText(),
       );
+      if (document.version !== documentVersion) return;
 
       editor
         .edit((editBuilder) => {

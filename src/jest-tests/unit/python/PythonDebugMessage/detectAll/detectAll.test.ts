@@ -47,6 +47,17 @@ describe('detectAll (Python)', () => {
   });
 
   describe('Basic functionality', () => {
+    it('detects unsaved document content instead of reading the file', async () => {
+      const result = await detectAll(
+        fs, vscode, '/test/file.py', 'print', '🚀', '~',
+        'added = True\nprint("🚀 ~ x:", x)',
+      );
+
+      expect(mockFsReadFileSync).not.toHaveBeenCalled();
+      expect(result).toHaveLength(1);
+      expect(result[0].lines[0].start.line).toBe(1);
+    });
+
     it('should return empty array when no log messages are found', async () => {
       const document = makeTextDocument([
         'def greet(name):',
