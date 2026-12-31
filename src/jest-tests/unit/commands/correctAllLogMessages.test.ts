@@ -77,6 +77,36 @@ describe('correctAllLogMessagesCommand', () => {
     });
 
     describe('filename correction', () => {
+      it.each(['~', '*', '[', '+', '|', '.', '\\', '.*'])(
+        'treats delimiter %s as literal text when correcting a filename',
+        async (delimiter) => {
+          const log = `console.log("Debug misleading.js ${delimiter} oldfile.js:5 ${delimiter} myVar:", myVar);`;
+          mockDocument = makeTextDocument([log], 'newfile.js');
+          const range = new vscode.Range(0, 0, 0, log.length);
+          mockEditor = makeTextEditor({ document: mockDocument, selections: [] });
+          mockDebugMessage.detectAll = jest.fn().mockResolvedValue([
+            { spaces: '', isTurboConsoleLog: true, lines: [range] },
+          ]);
+          vscode.window.activeTextEditor = mockEditor;
+          mockEditor.edit = jest.fn().mockImplementation((cb) => {
+            cb(mockEditBuilder);
+            return Promise.resolve(true);
+          });
+          mockExtensionProperties.delimiterInsideMessage = delimiter;
+          mockExtensionProperties.includeLineNum = false;
+
+          await correctAllLogMessagesCommand().handler({
+            context: mockContext,
+            extensionProperties: mockExtensionProperties,
+          });
+
+          expect(mockEditBuilder.replace).toHaveBeenCalledWith(
+            range,
+            `console.log("Debug misleading.js ${delimiter} newfile.js:5 ${delimiter} myVar:", myVar);`,
+          );
+        },
+      );
+
       it('should correct filename in log message when includeFilename is true', async () => {
         const mockLines = [
           'console.log("Debug ~ oldfile.js ~ myVar:", myVar);',

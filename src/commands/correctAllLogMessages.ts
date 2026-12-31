@@ -9,8 +9,12 @@ function getFilenameFromLogMessage(
   logMessage: string,
   delimiterInsideMessage: string,
 ): string | null {
+  const escapedDelimiter = delimiterInsideMessage.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
+  );
   const regex = new RegExp(
-    `[\\s\\S]*?${delimiterInsideMessage}\\s([\\w.-]+\\.\\w+)`,
+    `[\\s\\S]*?${escapedDelimiter}\\s([\\w.-]+\\.\\w+)`,
   );
   const match = logMessage.match(regex);
   return match ? match[1] : null;
